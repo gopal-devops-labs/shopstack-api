@@ -1,0 +1,6 @@
+# Who must review changes (GitHub requests their review automatically).
+# In a company this names teams, for example:
+#   *                    @gopal-devops-labs/shopstack-api-team
+#   /contract/           @gopal-devops-labs/shopstack-api-team @gopal-devops-labs/shopstack-web-team
+#   /shopstack_api/migrations/  @gopal-devops-labs/dba
+* @charyulu
