@@ -15,7 +15,7 @@ SAMPLE_PRODUCTS = [
     ("MS-5001", "Ergonomic Mouse", "Vertical mouse that reduces wrist strain.", 4999, 40),
     ("LS-6001", "Laptop Stand", "Aluminium stand with six height settings.", 3950, 3),
     ("WC-7001", "1080p Webcam", "Webcam with a privacy shutter and dual microphones.", 6900, 0),
-    ("DL-8001", "LED Desk Lamp", "Dimmable lamp with a USB charging port.", 3499, 12),
+    ("DL-8001", "LED Desk Lamp", "Dimmable lamp with a USB charging port (model DL-8001-GS26).", 3499, 12),
 ]
 
 

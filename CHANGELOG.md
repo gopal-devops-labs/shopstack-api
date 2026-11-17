@@ -2,6 +2,11 @@
 
 All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- `LICENSE`: all rights reserved (published for viewing as a portfolio). Author and license file declared in `pyproject.toml`.
+
 ## [1.0.0] - 2026-11-16
 
 First release as its own repository. Before this, the API lived in `services/api` of the `shopstack` repo (version 0.1.0).

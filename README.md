@@ -2,7 +2,7 @@
 
 The **API tier (middleware)** of ShopStack, a small three-tier sample store used as the workload for a series of DevOps / DevSecOps / platform-engineering labs. It owns the catalog, stock, orders and the database schema, and it is the only tier that talks to the database.
 
-<ins>**About this project:**</ins> a personal lab project. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and **built it with AI pair-programming (Claude Code)**. I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
+<ins>**About this project:**</ins> a personal lab project by Gopal Sudarsanam. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and **built it with AI pair-programming (Claude Code)**. I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
 
 | Part of ShopStack | Repository |
 | --- | --- |
@@ -285,3 +285,7 @@ The password is a local throwaway value. Real credentials come from the platform
 - **SQLAlchemy is held below 2.1** because the OpenTelemetry SQLAlchemy instrumentation doesn't support 2.1 yet; without the pin, database spans silently disappear.
 - **Copied, not shared:** `observability.py` and the settings helpers are also in `shopstack-web`. Sharing would need a private Python package feed (Azure Artifacts ↔ AWS CodeArtifact, or Artifactory); for two services a small copy is cheaper than a coupling. Revisit if a third service needs it.
 - **Not included:** customer login, carts, payments, emails, an admin UI. **Not hardened for the open internet:** no rate limiting (belongs at the gateway) and a single shared admin key (could become OIDC).
+
+## License
+
+Copyright © 2026 Gopal Sudarsanam. All rights reserved. Published for viewing as a portfolio of personal lab work; see [LICENSE](LICENSE).
