@@ -2,6 +2,8 @@
 
 The **API tier (middleware)** of ShopStack, a small three-tier sample store used as the workload for a series of DevOps / DevSecOps / platform-engineering labs. It owns the catalog, stock, orders and the database schema, and it is the only tier that talks to the database.
 
+**About this project:** a personal lab project. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and built it with AI pair-programming (Claude Code). I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
+
 | Part of ShopStack | Repository |
 | --- | --- |
 | System docs, end-to-end smoke test, run-everything script | [`shopstack`](https://github.com/gopal-devops-labs/shopstack) |
@@ -27,7 +29,6 @@ This repo is one independently built, versioned and deployed unit. Its only conn
 - [Versioning and releases](#versioning-and-releases)
 - [Troubleshooting](#troubleshooting)
 - [Design decisions and limits](#design-decisions-and-limits)
-- [Interview talking points](#interview-talking-points)
 
 ## Quick start
 
@@ -284,15 +285,3 @@ The password is a local throwaway value. Real credentials come from the platform
 - **SQLAlchemy is held below 2.1** because the OpenTelemetry SQLAlchemy instrumentation doesn't support 2.1 yet; without the pin, database spans silently disappear.
 - **Copied, not shared:** `observability.py` and the settings helpers are also in `shopstack-web`. Sharing would need a private Python package feed (Azure Artifacts ↔ AWS CodeArtifact, or Artifactory); for two services a small copy is cheaper than a coupling. Revisit if a third service needs it.
 - **Not included:** customer login, carts, payments, emails, an admin UI. **Not hardened for the open internet:** no rate limiting (belongs at the gateway) and a single shared admin key (could become OIDC).
-
-## Interview talking points
-
-This is lab work. Describe it as a personal lab project, not as job experience.
-
-- Liveness vs readiness, and why a readiness check needs its own time limit.
-- Migrations as a separate, backward-compatible release step (expand/contract).
-- Transactional outbox; atomic stock reservation with a conditional update and lock ordering.
-- **Contract-first API in a polyrepo:** a committed, generated OpenAPI file reviewed as a diff; provider-side tests that real responses match it; consumers pinning released versions; SemVer vs URL versioning.
-- **A real finding:** the generated document described a 422 body the API never sent. Consumers trust the document, so spec drift is a production bug, not a docs bug.
-- Golden signals from the metrics, low-cardinality route labels, request IDs and W3C trace context across tiers.
-- Secrets via `*_FILE`, twelve-factor settings, fail-fast validation, masked connection strings.
