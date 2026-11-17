@@ -2,7 +2,7 @@
 
 The **API tier (middleware)** of ShopStack, a small three-tier sample store used as the workload for a series of DevOps / DevSecOps / platform-engineering labs. It owns the catalog, stock, orders and the database schema, and it is the only tier that talks to the database.
 
-**About this project:** a personal lab project. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and built it with AI pair-programming (Claude Code). I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
+<ins>**About this project:**</ins> a personal lab project. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and **built it with AI pair-programming (Claude Code)**. I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
 
 | Part of ShopStack | Repository |
 | --- | --- |
