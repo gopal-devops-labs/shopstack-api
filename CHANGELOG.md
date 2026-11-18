@@ -5,6 +5,8 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 ## [Unreleased]
 
 ### Added
+- `Dockerfile` and `.dockerignore`: two-stage image on `python:3.13-slim-trixie`, non-root (uid 10001), Debian security updates applied, pip removed from the runtime image, OCI labels, build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME`) shown by `/version`. Trivy found no fixable HIGH/CRITICAL vulnerabilities when this was added.
+- `make image`, `make image-scan` (Trivy) and `make image-run`. `make image-run` migrates and seeds a SQLite volume, then serves on :8000.
 - `LICENSE`: all rights reserved (published for viewing as a portfolio). Author and license file declared in `pyproject.toml`.
 
 ## [1.0.0] - 2026-11-16

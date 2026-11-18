@@ -25,6 +25,7 @@ This repo is one independently built, versioned and deployed unit. Its only conn
 - [Data model and migrations](#data-model-and-migrations)
 - [Testing](#testing)
 - [Running against PostgreSQL](#running-against-postgresql)
+- [Container image](#container-image)
 - [Contract for platform projects](#contract-for-platform-projects)
 - [Versioning and releases](#versioning-and-releases)
 - [Troubleshooting](#troubleshooting)
@@ -95,6 +96,8 @@ Found while splitting the repos: FastAPI's generated document said 422 errors lo
 ```text
 shopstack-api/
 ├── Makefile                  # make help
+├── Dockerfile                # container image (two stages, non-root)
+├── .dockerignore             # allow-list of files sent to the image build
 ├── pyproject.toml            # package, direct dependencies, ruff and pytest settings
 ├── requirements.txt          # full pinned dependency tree (what was tested)
 ├── requirements-dev.txt      # pytest, ruff, jsonschema
@@ -241,12 +244,39 @@ docker stop shopstack-pg
 
 The password is a local throwaway value. Real credentials come from the platform's secret store.
 
+## Container image
+
+The image is this service's release artifact: built once, then deployed unchanged to every environment (Compose, Kubernetes, VMs, cloud). Only configuration differs.
+
+```bash
+make image            # docker build -t shopstack-api:dev (with version, git SHA, build time)
+make image-scan       # Trivy: fails on HIGH/CRITICAL vulnerabilities that have a fix
+make image-run        # migrate + seed a SQLite volume, then serve on http://localhost:8000
+```
+
+One image, three commands:
+
+| Command | Purpose |
+| --- | --- |
+| *(default)* | Serve the API on port 8000 |
+| `python -m shopstack_api migrate` | Apply migrations. Run once per release, before the new version starts (a Compose service, Kubernetes Job or Helm hook). |
+| `python -m shopstack_api seed` | Load the sample catalog (idempotent) |
+
+- **Two stages.** The build stage installs the pinned `requirements.txt` and the service into `/opt/venv`; the runtime stage copies only that folder onto a clean `python:3.13-slim-trixie`. No compilers, pip caches, tests or source tree ship.
+- **Non-root:** user `app`, uid/gid `10001`, so Kubernetes can enforce `runAsNonRoot`.
+- **Smaller attack surface:** Debian security updates are applied at build time, and pip is removed from the runtime image (nothing is installed at runtime).
+- **Build metadata:** `APP_VERSION`, `GIT_SHA` and `BUILD_TIME` build arguments become environment variables (shown by `/version`) and OCI labels.
+- **Graceful shutdown:** Uvicorn runs as PID 1 (exec form) and drains requests for up to 20 seconds after SIGTERM.
+- **`.dockerignore` is an allow-list,** so `.env`, `.git`, `.venv` and local databases can never end up in the image.
+- **SQLite** is written to `/app/data` (mount a volume). With PostgreSQL (`DATABASE_URL` or `DATABASE_URL_FILE`), the container needs no writable disk.
+
 ## Contract for platform projects
 
 | Topic | Value |
 | --- | --- |
-| Install | `pip install -r requirements.txt && pip install --no-deps .` |
-| Start command | `uvicorn --factory shopstack_api.main:create_app --host 0.0.0.0 --port 8000` |
+| Image | `Dockerfile` in this repo; runs as uid 10001, port 8000 ([Container image](#container-image)) |
+| Install (without containers) | `pip install -r requirements.txt && pip install --no-deps .` |
+| Start command | `uvicorn --factory shopstack_api.main:create_app --host 0.0.0.0 --port 8000` (the image's default command) |
 | Release step | `python -m shopstack_api migrate` once per release, before rollout |
 | Liveness / readiness | `/healthz` / `/readyz` (probe `timeoutSeconds` of 3 or more) |
 | Metrics | `/metrics` on port 8000 |

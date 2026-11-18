@@ -1,0 +1,10 @@
+# Allow-list: only what the image build needs is sent to Docker.
+# Anything not listed (.env, .git, .venv, data/, tests, local databases) stays out.
+*
+!Dockerfile
+!LICENSE
+!pyproject.toml
+!requirements.txt
+!shopstack_api/
+**/__pycache__
+**/*.py[cod]
