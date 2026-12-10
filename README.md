@@ -2,13 +2,13 @@
 
 The **API tier (middleware)** of ShopStack, a small three-tier sample store used as the workload for a series of DevOps / DevSecOps / platform-engineering labs. It owns the catalog, stock, orders and the database schema, and it is the only tier that talks to the database.
 
-<ins>**About this project:**</ins> a personal lab project by Gopal Sudarsanam. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) repo), and **built it with AI pair-programming (Claude Code)**. I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
+<ins>**About this project:**</ins> a personal lab project by Gopal Sudarsanam. I set the requirements and made the architecture decisions (see the ADRs in the [`shopstack`](https://github.com/gopal-devops-labs-internal/shopstack) repo), and **built it with AI pair-programming (Claude Code)**. I review, test and run every change myself, and use it as the workload for my DevOps and platform-engineering labs.
 
 | Part of ShopStack | Repository |
 | --- | --- |
-| System docs, end-to-end smoke test, run-everything script | [`shopstack`](https://github.com/gopal-devops-labs/shopstack) |
+| System docs, end-to-end smoke test, run-everything script | [`shopstack`](https://github.com/gopal-devops-labs-internal/shopstack) |
 | **API tier** (this repo) | `shopstack-api` |
-| Web tier (user interface) | [`shopstack-web`](https://github.com/gopal-devops-labs/shopstack-web) |
+| Web tier (user interface) | [`shopstack-web`](https://github.com/gopal-devops-labs-internal/shopstack-web) |
 
 This repo is one independently built, versioned and deployed unit. Its only connection to the web tier is the HTTP contract in [`contract/openapi.json`](contract/openapi.json). What the service must do, requirement by requirement, is in [`specs/spec.md`](specs/spec.md).
 
@@ -36,7 +36,7 @@ This repo is one independently built, versioned and deployed unit. Its only conn
 Prerequisites: macOS or Linux, Python 3.12 or newer (3.13 recommended; the pins were tested with it) and `make`.
 
 ```bash
-git clone https://github.com/gopal-devops-labs/shopstack-api.git
+git clone https://github.com/gopal-devops-labs-internal/shopstack-api.git
 cd shopstack-api
 make setup      # .venv, pinned dependencies, test tools, .env from .env.example
 make test       # 54 tests, about 10 seconds, SQLite
@@ -45,7 +45,7 @@ make run        # migrate + seed SQLite, then serve on :8000
 
 Open <http://localhost:8000/docs> for the interactive documentation. In a second terminal: `make smoke` (read-only) or `make smoke-write` (also places an order).
 
-To run the whole store (web + API), use the [`shopstack`](https://github.com/gopal-devops-labs/shopstack) system repo: `make bootstrap && make run`.
+To run the whole store (web + API), use the [`shopstack`](https://github.com/gopal-devops-labs-internal/shopstack) system repo: `make bootstrap && make run`.
 
 ## Using the API
 
