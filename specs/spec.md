@@ -13,7 +13,7 @@
 5. [Non-functional requirements](#5-non-functional-requirements)
 6. [Interfaces](#6-interfaces)
 7. [Out of scope](#7-out-of-scope)
-8. [Open questions found while writing this spec](#8-open-questions-found-while-writing-this-spec)
+8. [Decisions on questions found while writing this spec](#8-decisions-on-questions-found-while-writing-this-spec)
 9. [Traceability](#9-traceability)
 10. [Changing this spec](#10-changing-this-spec)
 
@@ -55,11 +55,11 @@ Design decisions behind this split are recorded in the `shopstack` repo: ADR 000
 | Entity | Key rules |
 | --- | --- |
 | **Product** | `sku` is unique and can't be changed after creation. Price is stored as whole **cents** (integer), never as a float. `price_cents >= 0` and `stock >= 0` are enforced by database constraints. `in_stock` is derived: `stock > 0`. |
-| **Order** | Belongs to a `customer_email`, which is stored trimmed and lower-cased. `status` is always `PLACED` in v1. `total_cents` is the sum of the lines. |
+| **Order** | Belongs to a `customer_email`, which is stored trimmed and lower-cased. `status` is always `PLACED`: there is no order lifecycle in the lab (decision Q8). `total_cents` is the sum of the lines. |
 | **Order item** | **Snapshots** the product's name and unit price at the time of the order, so later catalog changes don't rewrite past orders. `quantity > 0` is enforced by the database. |
 | **Outbox event** | Written in the **same transaction** as its order (transactional outbox), so an order can't exist without its event or the reverse. `published_at` stays empty until a relay publishes it. |
 
-All timestamps are stored and returned in UTC.
+All timestamps are stored and returned in UTC. All money is in a **single currency, US dollars (USD)** (decision Q6).
 
 ## 4. Functional requirements
 
@@ -69,8 +69,8 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 
 | ID | Requirement | Verified by |
 | --- | --- | --- |
-| PRD-01 | `GET /api/v1/products` returns products ordered by id, at most 100. | `test_list_products_returns_seeded_catalog` (the 100 limit is untested) |
-| PRD-02 | Each product has `id`, `sku`, `name`, `description`, `price` (currency units, 2 decimal places), `stock`, `in_stock`, `created_at` and `updated_at` (UTC, with time zone). | `test_list_products_returns_seeded_catalog`, `test_real_responses_match_the_contract` |
+| PRD-01 | `GET /api/v1/products` returns products ordered by id, at most 100. Products beyond 100 are left out without notice. There's no pagination (decision Q3). | `test_list_products_returns_seeded_catalog` (the 100 limit is untested) |
+| PRD-02 | Each product has `id`, `sku`, `name`, `description`, `price` (USD as a JSON number with 2 decimal places, decision Q5), `stock`, `in_stock`, `created_at` and `updated_at` (UTC, with time zone). | `test_list_products_returns_seeded_catalog`, `test_real_responses_match_the_contract` |
 | PRD-03 | `?q=` searches product names and SKUs, case-insensitive substring match, up to 100 characters. `%`, `_` and `\` are matched literally, not as wildcards. | `test_search_by_name_or_sku` (the length limit is in the contract only) |
 | PRD-04 | `GET /api/v1/products/{id}` returns one product, or 404 `not_found` with the message `product {id} not found`. | `test_get_product` |
 
@@ -83,19 +83,20 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | ADM-03 | `POST /api/v1/products` creates a product and returns 201. Rules: `sku` matches `^[A-Z0-9][A-Z0-9-]{2,39}$`; `name` is 1–120 characters; `description` is up to 1,000 (default empty); `price` is 0–100,000 with at most 2 decimal places; `stock` is 0–1,000,000 (default 0). Unknown fields are rejected. Leading and trailing spaces are trimmed. | `test_create_product`, `test_create_product_validation` |
 | ADM-04 | Creating a product with an existing SKU returns 409 `conflict`. | `test_duplicate_sku_conflicts` |
 | ADM-05 | `PATCH /api/v1/products/{id}` changes only the fields sent (`name`, `description`, `price`, `stock`) with the same rules as ADM-03. Fields not sent keep their values. The SKU can't be changed (sending `sku` returns 422). An unknown id returns 404. | `test_update_product`, `test_update_requires_key_and_existing_product` (rejecting `sku` is untested) |
+| ADM-06 | **Planned (approved Nov 21, 2026, not implemented yet).** A `PATCH` that would change nothing (an empty body `{}`, or only `null` values) returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Decision Q4. | To be written: `test_empty_update_is_rejected` |
 
 ### 4.3 Orders (`ORD`)
 
 | ID | Requirement | Verified by |
 | --- | --- | --- |
 | ORD-01 | `POST /api/v1/orders` takes `customer_email` (up to 254 characters, a basic email pattern, trimmed and lower-cased) and 1–20 `items`, each with `product_id` > 0 and `quantity` 1–10. Unknown fields are rejected. | `test_order_validation`, `test_place_order` |
-| ORD-02 | If the same product appears more than once, its lines are merged into one line with the quantities added up. | `test_same_product_twice_becomes_one_line` |
+| ORD-02 | If the same product appears more than once, its lines are merged into one line with the quantities added up. The 1–10 limit applies to each line as sent, not to the merged total, which is limited only by stock (decision Q2). | `test_same_product_twice_becomes_one_line` |
 | ORD-03 | An order is **all or nothing**. If any line has too little stock, the response is 409 `insufficient_stock` with that `product_id` and the `available` quantity, and no stock is reserved for any line. | `test_insufficient_stock_rejects_whole_order`, `test_out_of_stock_product` |
 | ORD-04 | An unknown product returns 404 `not_found`, and nothing is reserved. | `test_unknown_product` |
 | ORD-05 | Stock is never oversold, even when orders arrive at the same time. Each line is reserved with one conditional update (`stock >= qty`), and rows are locked in id order so concurrent orders can't deadlock. | `test_concurrent_orders_never_oversell` (10 buyers, 3 units: exactly 3 succeed) |
 | ORD-06 | A successful order returns 201 with `id`, `customer_email`, `status` (`PLACED`), `total`, `created_at` and `items` (`product_id`, `product_name`, `quantity`, `unit_price`, `line_total`). Names and prices are snapshots (section 3). | `test_place_order` (snapshot after a later rename is untested) |
 | ORD-07 | `GET /api/v1/orders/{id}` returns one order, or 404. | `test_get_and_list_orders` |
-| ORD-08 | `GET /api/v1/orders?email=` (required, 3–254 characters) returns that customer's orders, newest first, at most 50. The email match ignores case and surrounding spaces. | `test_get_and_list_orders` (the 50 limit is untested) |
+| ORD-08 | `GET /api/v1/orders?email=` (required, 3–254 characters) returns that customer's orders, newest first, at most 50, with no pagination (decision Q3). The email match ignores case and surrounding spaces. Anyone who knows the email can read these orders: sign-in is out of scope for the lab (decision Q1). | `test_get_and_list_orders` (the 50 limit is untested) |
 
 ### 4.4 Order events (`EVT`)
 
@@ -167,7 +168,7 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | NFR-REL-03 | Migrations must stay backward compatible with the previous release (expand first, contract later), because old and new versions run side by side during a rolling update (OPS-02). |
 | NFR-PORT-01 | Configuration only through environment variables or `*_FILE` files. No cloud SDK is needed to run. |
 | NFR-OBS-01 | Every request can be followed end to end through its request ID (OPS-05), and optionally its trace (OPS-07). |
-| NFR-PERF-01 | **Not defined yet.** See Q7. |
+| NFR-PERF-01 | **No performance targets for the lab** (decision Q7). Canary analysis in milestone 5 compares the new version's error rate with the stable version's, so it doesn't need a fixed target. |
 
 ## 6. Interfaces
 
@@ -181,30 +182,32 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 
 ## 7. Out of scope
 
-Out of scope for v1. These aren't bugs:
+Out of scope for the lab. These aren't bugs. The lab's focus is the DevOps toolset and its implementation, not store features.
 
-- customer accounts and sign-in, carts, payments, emails, an admin UI
-- changing an order's status or cancelling it (every order stays `PLACED`)
+- customer accounts and sign-in, and limiting each customer to their own orders (decision Q1)
+- carts, payments, emails, an admin UI
+- an order lifecycle: changing an order's status or cancelling it (every order stays `PLACED`, decision Q8)
 - deleting products
-- pagination
+- pagination (decision Q3)
+- performance targets (decision Q7)
 - publishing events to Kafka (a separate relay, planned for milestone 9)
 - rate limiting and TLS (they belong at the gateway or ingress)
-- multiple currencies
+- multiple currencies (USD only, decision Q6)
 
-## 8. Open questions found while writing this spec
+## 8. Decisions on questions found while writing this spec
 
-These came up while turning the code into requirements. Each needs a decision: keep the current behavior (and say so in the spec), or change it (spec first, then code).
+These came up while turning the code into requirements. Decided on Nov 21, 2026. "Keep" means the current behavior is now intended and written into the requirements. "Change" means a new requirement, implemented spec first, then code.
 
-| # | Question | Current behavior | Suggested decision |
+| # | Question | Decision | Where it's recorded |
 | --- | --- | --- | --- |
-| Q1 | **Who may read an order?** | Anyone can read any order by id (ORD-07), or all of a customer's orders by email (ORD-08). There's no ownership check (OWASP API1, broken object-level authorization). | Keep it for the lab and document it as out of scope. Add sign-in and an ownership check when customer accounts arrive. |
-| Q2 | **Is the quantity limit per line or per product?** | Quantity is limited to 10 per line, but merging (ORD-02) has no limit: 20 lines of the same product give 200 units. | Decide the business rule. If the limit is "at most 10 per product", check it after merging. |
-| Q3 | **What should happen when a list is longer than its limit?** | Products stop at 100 and orders at 50, with no pagination and no sign that results were cut off. | Fine for an 8-product catalog. Add pagination (as an additive `limit`/`offset` or cursor) before the data grows. |
-| Q4 | **Should an empty update be an error?** | A `PATCH` with `{}` or only `null` values returns 200 and changes nothing. | Probably 422 "nothing to update". Note that this changes the contract. |
-| Q5 | **Should money be a JSON number?** | Prices and totals are JSON numbers (`89.99`), so clients may round them as floats. | Keep it for v1. A `price_cents` integer or a string amount would be a breaking change: plan it for `/api/v2` if ever. |
-| Q6 | **Which currency?** | Not stated anywhere. | State "single currency, USD" in the spec. |
-| Q7 | **What are the performance targets?** | None defined. | Set latency and error-rate targets (for example p95 under 300 ms and fewer than 1% 5xx). Milestone 5 needs them for automated canary analysis. |
-| Q8 | **What is the order lifecycle?** | `PLACED` only. | Define the states when the order worker arrives (milestone 9). |
+| Q1 | **Who may read an order?** Anyone can read any order by id, or all of a customer's orders by email (OWASP API1, broken object-level authorization). | **Keep** for the lab, documented as out of scope. Sign-in may be considered later; the lab's focus is the DevOps toolset. | ORD-08, section 7 |
+| Q2 | **Is the quantity limit per line or per product?** | **Keep:** 1–10 per line as sent. A merged line (ORD-02) has no limit other than stock; 20 lines of the same product give 200 units. | ORD-02 |
+| Q3 | **What happens when a list is longer than its limit?** | **Keep:** products stop at 100 and orders at 50, with no pagination and no sign that results were cut off. | PRD-01, ORD-08, section 7 |
+| Q4 | **Should an empty update be an error?** | **Change:** return 422 "nothing to update". The 422 response is already documented for this route, so `openapi.json` should not change, but a request that used to succeed will now fail: note it in the CHANGELOG and release as a minor version. | ADM-06 (planned) |
+| Q5 | **Should money be a JSON number?** | **Keep:** prices and totals stay JSON numbers (`89.99`). Changing this would break the contract. | PRD-02 |
+| Q6 | **Which currency?** | **Single currency, USD.** | Section 3, section 7 |
+| Q7 | **What are the performance targets?** | **None for the lab.** | NFR-PERF-01, section 7 |
+| Q8 | **What is the order lifecycle?** | **`PLACED` only** for the lab. | Section 3, section 7 |
 
 ## 9. Traceability
 
@@ -220,6 +223,12 @@ These came up while turning the code into requirements. Each needs a decision: k
 | ERR-03 | Unexpected error returns a generic 500 and logs the details |
 | OPS-06 | Request log line contents, including no query string |
 | NFR-REL-01 | Statement timeout cancels a slow query (PostgreSQL only) |
+
+**Planned requirements** (approved, not implemented yet):
+
+| Requirement | Test to write with the code |
+| --- | --- |
+| ADM-06 | `test_empty_update_is_rejected` |
 
 **Tests without a requirement:** none. Each of the 54 tests maps to at least one requirement above.
 
