@@ -39,7 +39,7 @@ Prerequisites: macOS or Linux, Python 3.12 or newer (3.13 recommended; the pins 
 git clone https://github.com/gopal-devops-labs/shopstack-api.git
 cd shopstack-api
 make setup      # .venv, pinned dependencies, test tools, .env from .env.example
-make test       # 54 tests, about 10 seconds, SQLite
+make test       # 63 tests (62 on SQLite; 1 is PostgreSQL only), about 10 seconds
 make run        # migrate + seed SQLite, then serve on :8000
 ```
 
@@ -221,7 +221,7 @@ Run `migrate` once per release before rollout: a pipeline stage, a Kubernetes Jo
 ## Testing
 
 ```bash
-make test             # 54 tests on SQLite
+make test             # 62 tests on SQLite (the statement-timeout test needs PostgreSQL)
 make contract-check   # only: is contract/openapi.json up to date?
 make lint             # ruff: style, likely bugs, security rules (bandit set), import order
 ```

@@ -81,3 +81,55 @@ def test_update_product(client):
 def test_update_requires_key_and_existing_product(client):
     assert client.patch("/api/v1/products/1", json={"stock": 1}).status_code == 401
     assert client.patch("/api/v1/products/999", json={"stock": 1}, headers=ADMIN).status_code == 404
+
+
+NOTHING_TO_UPDATE = "Nothing to update: send at least one of name, description, price, stock"
+
+
+def test_list_stops_at_100_products(client, seeded):
+    """PRD-01: at most 100 products, ordered by id; the rest are left out without notice."""
+    from sqlalchemy.orm import Session
+
+    from shopstack_api.models import Product
+
+    with Session(seeded) as session:  # 8 seeded + 93 = 101 products
+        session.add_all(
+            Product(sku=f"BULK-{n:03d}", name=f"Bulk item {n}", price_cents=100, stock=1) for n in range(93)
+        )
+        session.commit()
+    products = client.get("/api/v1/products").json()
+    assert len(products) == 100
+    assert [p["id"] for p in products] == sorted(p["id"] for p in products)
+    assert "BULK-092" not in {p["sku"] for p in products}  # the 101st product is the one left out
+
+
+def test_search_text_is_limited_to_100_characters(client):
+    """PRD-03: q may be up to 100 characters."""
+    assert client.get("/api/v1/products", params={"q": "k" * 100}).status_code == 200
+    response = client.get("/api/v1/products", params={"q": "k" * 101})
+    assert response.status_code == 422
+    assert response.json()["error"] == "validation_failed"
+
+
+def test_update_rejects_sku(client):
+    """ADM-05: the SKU can't be changed, and nothing else in the request is applied."""
+    response = client.patch("/api/v1/products/1", json={"sku": "KB-2002", "stock": 5}, headers=ADMIN)
+    assert response.status_code == 422
+    assert response.json()["error"] == "validation_failed"
+    assert any(detail.startswith("sku:") for detail in response.json()["details"])
+    product = client.get("/api/v1/products/1").json()
+    assert (product["sku"], product["stock"]) == ("KB-1001", 25)
+
+
+def test_empty_update_is_rejected(client):
+    """ADM-06: a PATCH that would change nothing returns 422 instead of a silent 200."""
+    before = client.get("/api/v1/products/1").json()
+    for empty in ({}, {"price": None}, {"name": None, "description": None, "price": None, "stock": None}):
+        response = client.patch("/api/v1/products/1", json=empty, headers=ADMIN)
+        assert response.status_code == 422, empty
+        assert response.json() == {
+            "error": "validation_failed",
+            "message": NOTHING_TO_UPDATE,
+            "details": [NOTHING_TO_UPDATE],
+        }
+    assert client.get("/api/v1/products/1").json() == before  # updated_at didn't move either

@@ -10,6 +10,8 @@ from shopstack_api import services as svc
 from shopstack_api.models import OutboxEvent, Product
 from shopstack_api.schemas import OrderItemIn
 
+ADMIN = {"X-API-Key": "test-admin-key"}  # matches ADMIN_KEY in conftest.py
+
 
 def order(product_id: int, quantity: int, email: str = "Pat@Example.com") -> dict:
     return {"customer_email": email, "items": [{"product_id": product_id, "quantity": quantity}]}
@@ -93,6 +95,26 @@ def test_get_and_list_orders(client):
     assert client.get("/api/v1/orders/999").status_code == 404
     listed = client.get("/api/v1/orders", params={"email": "PAT@example.com "}).json()
     assert [o["id"] for o in listed] == [second["id"], first["id"]]  # newest first
+
+
+def test_order_keeps_name_and_price_snapshot(client):
+    """ORD-06: an order shows the name and price at the time it was placed."""
+    placed = client.post("/api/v1/orders", json=order(1, 1)).json()
+    renamed = client.patch("/api/v1/products/1", json={"name": "Keyboard v2", "price": 99.99}, headers=ADMIN)
+    assert renamed.status_code == 200
+    item = client.get(f"/api/v1/orders/{placed['id']}").json()["items"][0]
+    assert (item["product_name"], item["unit_price"]) == ("Mechanical Keyboard", 89.99)
+
+
+def test_order_list_stops_at_50_newest_first(client, seeded):
+    """ORD-08: at most 50 orders per customer, newest first; older ones are left out."""
+    assert client.patch("/api/v1/products/1", json={"stock": 100}, headers=ADMIN).status_code == 200
+    with Session(seeded) as session:
+        ids = [svc.place_order(session, "pat@example.com", [OrderItemIn(product_id=1, quantity=1)]).id
+               for _ in range(51)]  # fmt: skip
+    listed = [o["id"] for o in client.get("/api/v1/orders", params={"email": "pat@example.com"}).json()]
+    assert listed == sorted(ids, reverse=True)[:50]
+    assert ids[0] not in listed  # the oldest order is the one left out
 
 
 def test_order_metrics(client):

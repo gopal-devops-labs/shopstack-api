@@ -44,14 +44,16 @@ log = logging.getLogger("shopstack.api")
 HOST = socket.gethostname()
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 OPS_PATHS = ("/healthz", "/readyz", "/metrics")
+NOTHING_TO_UPDATE = "Nothing to update: send at least one of name, description, price, stock"
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, error: str, message: str):
+    def __init__(self, status: int, error: str, message: str, details: list[str] | None = None):
         super().__init__(message)
         self.status = status
         self.error = error
         self.message = message
+        self.details = details
 
 
 ERROR_RESPONSES = {
@@ -150,7 +152,10 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     # ------------------------------------------------------------ error handlers
     @app.exception_handler(ApiError)
     async def api_error(_request: Request, exc: ApiError):
-        return JSONResponse({"error": exc.error, "message": exc.message}, status_code=exc.status)
+        body = {"error": exc.error, "message": exc.message}
+        if exc.details is not None:  # 422 bodies always carry a details list (ValidationErrorOut)
+            body["details"] = exc.details
+        return JSONResponse(body, status_code=exc.status)
 
     @app.exception_handler(svc.NotFoundError)
     async def not_found(_request: Request, exc: svc.NotFoundError):
@@ -311,6 +316,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     )
     def update_product(product_id: int, body: ProductUpdate, session: SessionDep):
         changes = body.changes()
+        if not changes:  # ADM-06: an empty body, or only nulls, would silently change nothing
+            raise ApiError(422, "validation_failed", NOTHING_TO_UPDATE, details=[NOTHING_TO_UPDATE])
         product = svc.update_product(session, product_id, changes)
         log.info("product updated", extra={"fields": {"product_id": product_id, "fields_changed": sorted(changes)}})
         return ProductOut.from_model(product)

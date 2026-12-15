@@ -70,6 +70,7 @@ def test_admin_responses_match_the_contract(client, contract):
     assert (
         call(client, contract, "PATCH", "/api/v1/products/1", json_body={"stock": 3}, headers=ADMIN).status_code == 200
     )
+    assert call(client, contract, "PATCH", "/api/v1/products/1", json_body={}, headers=ADMIN).status_code == 422
 
 
 def test_chaos_503_matches_the_contract(make_client, seeded, contract):

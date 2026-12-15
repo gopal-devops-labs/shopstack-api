@@ -3,14 +3,16 @@
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import OperationalError
 
 from shopstack_api.config import ConfigError, load_settings
-from shopstack_api.db import create_db_engine, describe_database, normalize_database_url
+from shopstack_api.db import backend_name, create_db_engine, describe_database, normalize_database_url
 from shopstack_api.migrate import downgrade, upgrade
 from shopstack_api.models import Base
 
@@ -107,3 +109,18 @@ def test_cli_reports_config_errors(database_url):
     result = run_cli("check-config", database_url="mysql://nope")
     assert result.returncode == 2
     assert "configuration error" in result.stderr
+
+
+def test_statement_timeout_cancels_slow_query(database_url):
+    """NFR-REL-01: PostgreSQL cancels a query that runs longer than DB_STATEMENT_TIMEOUT_MS."""
+    if backend_name(database_url) != "postgresql":
+        pytest.skip("statement_timeout is a PostgreSQL setting; run `make test-postgres`")
+    engine = create_db_engine(database_url, statement_timeout_ms=200)
+    try:
+        with engine.connect() as conn:
+            start = time.perf_counter()
+            with pytest.raises(OperationalError, match="statement timeout"):
+                conn.execute(text("SELECT pg_sleep(3)"))
+            assert time.perf_counter() - start < 2
+    finally:
+        engine.dispose()

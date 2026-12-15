@@ -1,6 +1,6 @@
 # shopstack-api specification
 
-> **Status: as-built.** Written on Nov 21, 2026 from the v1.0.0 code and tests, after the service was built and tested. It records what the service does today and why.
+> **Status: as-built.** Written on Nov 21, 2026 from the v1.0.0 code and tests, after the service was built and tested. It records what the service does today and why. Updated Dec 15, 2026 for v1.1.0: ADM-06 implemented, and every requirement now has a test.
 >
 > **From now on this file is the source of truth for behavior.** A behavior change starts as a change here (a new or edited requirement with its acceptance criteria), reviewed before any code is written. See [Changing this spec](#10-changing-this-spec).
 
@@ -69,9 +69,9 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 
 | ID | Requirement | Verified by |
 | --- | --- | --- |
-| PRD-01 | `GET /api/v1/products` returns products ordered by id, at most 100. Products beyond 100 are left out without notice. There's no pagination (decision Q3). | `test_list_products_returns_seeded_catalog` (the 100 limit is untested) |
+| PRD-01 | `GET /api/v1/products` returns products ordered by id, at most 100. Products beyond 100 are left out without notice. There's no pagination (decision Q3). | `test_list_products_returns_seeded_catalog`, `test_list_stops_at_100_products` |
 | PRD-02 | Each product has `id`, `sku`, `name`, `description`, `price` (USD as a JSON number with 2 decimal places, decision Q5), `stock`, `in_stock`, `created_at` and `updated_at` (UTC, with time zone). | `test_list_products_returns_seeded_catalog`, `test_real_responses_match_the_contract` |
-| PRD-03 | `?q=` searches product names and SKUs, case-insensitive substring match, up to 100 characters. `%`, `_` and `\` are matched literally, not as wildcards. | `test_search_by_name_or_sku` (the length limit is in the contract only) |
+| PRD-03 | `?q=` searches product names and SKUs, case-insensitive substring match, up to 100 characters. `%`, `_` and `\` are matched literally, not as wildcards. | `test_search_by_name_or_sku`, `test_search_text_is_limited_to_100_characters` |
 | PRD-04 | `GET /api/v1/products/{id}` returns one product, or 404 `not_found` with the message `product {id} not found`. | `test_get_product` |
 
 ### 4.2 Admin (`ADM`)
@@ -82,8 +82,8 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | ADM-02 | If `ADMIN_API_KEY` isn't set, the admin endpoints return 503 `admin_disabled` (they fail closed). | `test_admin_disabled_without_key` |
 | ADM-03 | `POST /api/v1/products` creates a product and returns 201. Rules: `sku` matches `^[A-Z0-9][A-Z0-9-]{2,39}$`; `name` is 1–120 characters; `description` is up to 1,000 (default empty); `price` is 0–100,000 with at most 2 decimal places; `stock` is 0–1,000,000 (default 0). Unknown fields are rejected. Leading and trailing spaces are trimmed. | `test_create_product`, `test_create_product_validation` |
 | ADM-04 | Creating a product with an existing SKU returns 409 `conflict`. | `test_duplicate_sku_conflicts` |
-| ADM-05 | `PATCH /api/v1/products/{id}` changes only the fields sent (`name`, `description`, `price`, `stock`) with the same rules as ADM-03. Fields not sent keep their values. The SKU can't be changed (sending `sku` returns 422). An unknown id returns 404. | `test_update_product`, `test_update_requires_key_and_existing_product` (rejecting `sku` is untested) |
-| ADM-06 | **Planned (approved Nov 21, 2026, not implemented yet).** A `PATCH` that would change nothing (an empty body `{}`, or only `null` values) returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Decision Q4. | To be written: `test_empty_update_is_rejected` |
+| ADM-05 | `PATCH /api/v1/products/{id}` changes only the fields sent (`name`, `description`, `price`, `stock`) with the same rules as ADM-03. Fields not sent keep their values. The SKU can't be changed (sending `sku` returns 422). An unknown id returns 404. | `test_update_product`, `test_update_requires_key_and_existing_product`, `test_update_rejects_sku` |
+| ADM-06 | **Added in v1.1.0** (approved Nov 21, 2026). A `PATCH` that would change nothing (an empty body `{}`, or only `null` values) returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Decision Q4. | `test_empty_update_is_rejected`, `test_admin_responses_match_the_contract` |
 
 ### 4.3 Orders (`ORD`)
 
@@ -94,9 +94,9 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | ORD-03 | An order is **all or nothing**. If any line has too little stock, the response is 409 `insufficient_stock` with that `product_id` and the `available` quantity, and no stock is reserved for any line. | `test_insufficient_stock_rejects_whole_order`, `test_out_of_stock_product` |
 | ORD-04 | An unknown product returns 404 `not_found`, and nothing is reserved. | `test_unknown_product` |
 | ORD-05 | Stock is never oversold, even when orders arrive at the same time. Each line is reserved with one conditional update (`stock >= qty`), and rows are locked in id order so concurrent orders can't deadlock. | `test_concurrent_orders_never_oversell` (10 buyers, 3 units: exactly 3 succeed) |
-| ORD-06 | A successful order returns 201 with `id`, `customer_email`, `status` (`PLACED`), `total`, `created_at` and `items` (`product_id`, `product_name`, `quantity`, `unit_price`, `line_total`). Names and prices are snapshots (section 3). | `test_place_order` (snapshot after a later rename is untested) |
+| ORD-06 | A successful order returns 201 with `id`, `customer_email`, `status` (`PLACED`), `total`, `created_at` and `items` (`product_id`, `product_name`, `quantity`, `unit_price`, `line_total`). Names and prices are snapshots (section 3). | `test_place_order`, `test_order_keeps_name_and_price_snapshot` |
 | ORD-07 | `GET /api/v1/orders/{id}` returns one order, or 404. | `test_get_and_list_orders` |
-| ORD-08 | `GET /api/v1/orders?email=` (required, 3–254 characters) returns that customer's orders, newest first, at most 50, with no pagination (decision Q3). The email match ignores case and surrounding spaces. Anyone who knows the email can read these orders: sign-in is out of scope for the lab (decision Q1). | `test_get_and_list_orders` (the 50 limit is untested) |
+| ORD-08 | `GET /api/v1/orders?email=` (required, 3–254 characters) returns that customer's orders, newest first, at most 50, with no pagination (decision Q3). The email match ignores case and surrounding spaces. Anyone who knows the email can read these orders: sign-in is out of scope for the lab (decision Q1). | `test_get_and_list_orders`, `test_order_list_stops_at_50_newest_first` |
 
 ### 4.4 Order events (`EVT`)
 
@@ -111,7 +111,7 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | --- | --- | --- |
 | ERR-01 | Every error response is JSON with `error` (a stable code) and `message` (human-readable). Clients branch on `error`, never on `message`. The codes are `not_found`, `conflict`, `insufficient_stock`, `validation_failed`, `unauthorized`, `admin_disabled`, `chaos_injected`, `http_error` and `internal_error`. | `test_contract_documents_the_real_error_shapes`, `test_unknown_route_returns_json_404` |
 | ERR-02 | Invalid input returns 422 `validation_failed` with a `details` list, one entry per problem. | `test_create_product_validation`, `test_real_responses_match_the_contract` |
-| ERR-03 | An unexpected error returns 500 `internal_error` with a generic message. Details go to the logs only, never to the client. | Untested |
+| ERR-03 | An unexpected error returns 500 `internal_error` with a generic message. Details go to the logs only, never to the client. | `test_unexpected_error_returns_generic_500` |
 
 ### 4.6 Operations (`OPS`)
 
@@ -122,7 +122,7 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | OPS-03 | `GET /version` returns `service`, `version`, `git_sha`, `build_time`, `environment` and `host`. | `test_version` |
 | OPS-04 | `GET /metrics` serves Prometheus metrics: `http_requests_total{method,route,status}`, `http_request_duration_seconds`, `http_requests_in_flight`, `shopstack_build_info`, `shopstack_orders_placed_total`, `shopstack_order_failures_total{reason}` and `shopstack_order_value_cents_total`. Routes are recorded as templates (`/api/v1/products/{product_id}`), never raw paths. | `test_metrics_use_route_templates`, `test_order_metrics` |
 | OPS-05 | Every response carries `X-Request-ID`, `X-Served-By`, `X-App-Version` and the security headers in NFR-SEC-04. An incoming `X-Request-ID` is reused only if it matches `^[A-Za-z0-9._-]{1,64}$`; otherwise a new one is generated. | `test_response_headers`, `test_request_id_is_propagated_or_replaced` |
-| OPS-06 | Logs are JSON (or text with `LOG_FORMAT=text`), one line per request, and include the request ID. Requests to `/healthz`, `/readyz` and `/metrics` aren't logged. Paths are logged without the query string. | Untested |
+| OPS-06 | Logs are JSON (or text with `LOG_FORMAT=text`), one line per request, and include the request ID. Requests to `/healthz`, `/readyz` and `/metrics` aren't logged. Paths are logged without the query string. | `test_request_log_line` |
 | OPS-07 | With `OTEL_ENABLED=true`, HTTP requests and SQL queries produce OpenTelemetry spans, sent over OTLP. Probes and metrics are excluded. | `test_tracing_creates_http_and_sql_spans` |
 | OPS-08 | Fault injection for drills: `CHAOS_LATENCY_MS` adds delay and `CHAOS_ERROR_RATE` fails that fraction of requests with 503 `chaos_injected`. It applies to `/api/v1` only, never to probes or metrics. It's off by default, and a warning is logged at startup when it's on. | `test_chaos_error_rate_affects_business_endpoints_only`, `test_chaos_latency`, `test_chaos_503_matches_the_contract` |
 | OPS-09 | `DOCS_ENABLED` (default `true`) turns `/docs` and `/openapi.json` on or off. | `test_docs_can_be_disabled` |
@@ -163,7 +163,7 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | NFR-SEC-03 | All input is validated at the edge: unknown fields are rejected, and every string has a length limit and every number a range (ADM-03, ORD-01). |
 | NFR-SEC-04 | Every response sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. |
 | NFR-SEC-05 | The container image runs as a non-root user (uid 10001) and has no build tools or pip. Container hardening is defined in `shopstack-containers`. |
-| NFR-REL-01 | PostgreSQL connections time out after 5 s. Queries are cancelled by the server after `DB_STATEMENT_TIMEOUT_MS` (default 5,000; 0 means no limit). Dead connections are detected before use (pre-ping), and connections are replaced after 30 minutes. |
+| NFR-REL-01 | PostgreSQL connections time out after 5 s. Queries are cancelled by the server after `DB_STATEMENT_TIMEOUT_MS` (default 5,000; 0 means no limit). Dead connections are detected before use (pre-ping), and connections are replaced after 30 minutes. Statement timeout verified by `test_statement_timeout_cancels_slow_query` (PostgreSQL only; skipped on SQLite). |
 | NFR-REL-02 | On SIGTERM the service stops accepting new requests and finishes in-flight ones (Uvicorn graceful shutdown, 20 s in the container image). |
 | NFR-REL-03 | Migrations must stay backward compatible with the previous release (expand first, contract later), because old and new versions run side by side during a rolling update (OPS-02). |
 | NFR-PORT-01 | Configuration only through environment variables or `*_FILE` files. No cloud SDK is needed to run. |
@@ -203,7 +203,7 @@ These came up while turning the code into requirements. Decided on Nov 21, 2026.
 | Q1 | **Who may read an order?** Anyone can read any order by id, or all of a customer's orders by email (OWASP API1, broken object-level authorization). | **Keep** for the lab, documented as out of scope. Sign-in may be considered later; the lab's focus is the DevOps toolset. | ORD-08, section 7 |
 | Q2 | **Is the quantity limit per line or per product?** | **Keep:** 1–10 per line as sent. A merged line (ORD-02) has no limit other than stock; 20 lines of the same product give 200 units. | ORD-02 |
 | Q3 | **What happens when a list is longer than its limit?** | **Keep:** products stop at 100 and orders at 50, with no pagination and no sign that results were cut off. | PRD-01, ORD-08, section 7 |
-| Q4 | **Should an empty update be an error?** | **Change:** return 422 "nothing to update". The 422 response is already documented for this route, so `openapi.json` should not change, but a request that used to succeed will now fail: note it in the CHANGELOG and release as a minor version. | ADM-06 (planned) |
+| Q4 | **Should an empty update be an error?** | **Change:** return 422 "nothing to update". The 422 response is already documented for this route, so `openapi.json` should not change, but a request that used to succeed will now fail: note it in the CHANGELOG and release as a minor version. Done in v1.1.0. | ADM-06 |
 | Q5 | **Should money be a JSON number?** | **Keep:** prices and totals stay JSON numbers (`89.99`). Changing this would break the contract. | PRD-02 |
 | Q6 | **Which currency?** | **Single currency, USD.** | Section 3, section 7 |
 | Q7 | **What are the performance targets?** | **None for the lab.** | NFR-PERF-01, section 7 |
@@ -211,26 +211,11 @@ These came up while turning the code into requirements. Decided on Nov 21, 2026.
 
 ## 9. Traceability
 
-**Requirements without a test** (behavior exists, nothing checks it):
+**Requirements without a test:** none (Dec 15, 2026, v1.1.0). The 8 gaps listed in v1.0.0 (PRD-01, PRD-03, ADM-05, ORD-06, ORD-08, ERR-03, OPS-06, NFR-REL-01) now have tests. NFR-REL-01 runs only against PostgreSQL (`make test-postgres`).
 
-| Requirement | Missing test |
-| --- | --- |
-| PRD-01 | List stops at 100 products |
-| PRD-03 | `q` longer than 100 characters returns 422 |
-| ADM-05 | `PATCH` with `sku` returns 422 |
-| ORD-06 | An order keeps the old name and price after the product changes |
-| ORD-08 | List stops at 50 orders |
-| ERR-03 | Unexpected error returns a generic 500 and logs the details |
-| OPS-06 | Request log line contents, including no query string |
-| NFR-REL-01 | Statement timeout cancels a slow query (PostgreSQL only) |
+**Planned requirements** (approved, not implemented yet): none. ADM-06 shipped in v1.1.0.
 
-**Planned requirements** (approved, not implemented yet):
-
-| Requirement | Test to write with the code |
-| --- | --- |
-| ADM-06 | `test_empty_update_is_rejected` |
-
-**Tests without a requirement:** none. Each of the 54 tests maps to at least one requirement above.
+**Tests without a requirement:** none. Each of the 63 tests maps to at least one requirement above.
 
 ## 10. Changing this spec
 

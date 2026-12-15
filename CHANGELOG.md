@@ -4,13 +4,17 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+### Changed
+- **Behavior change:** `PATCH /api/v1/products/{id}` with nothing to update (an empty body `{}`, or only `null` values) now returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Before, it returned 200 and changed nothing, which hid client bugs (spec ADM-06, decision Q4). The 422 response was already in the contract, so `contract/openapi.json` changed only its version number.
+- `Dockerfile`: the build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME` and the OCI labels) is declared after the slow layers, so a rebuild with new metadata reuses the `apt-get upgrade` and virtual-environment layers (about 1 s instead of about 35 s). Image license label set to `MIT`.
+
 ### Added
+- Tests for the 8 requirements that had none: the 100-product and 50-order list limits, the 100-character search limit, rejecting `sku` in a `PATCH`, the order name and price snapshot, the generic 500 with details logged only, the request log line, and the PostgreSQL statement timeout. 63 tests in total; every requirement in `specs/spec.md` now has one.
 - `Dockerfile` and `.dockerignore`: two-stage image on `python:3.13-slim-trixie`, non-root (uid 10001), Debian security updates applied, pip removed from the runtime image, OCI labels, build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME`) shown by `/version`. Trivy found no fixable HIGH/CRITICAL vulnerabilities when this was added.
 - `make image`, `make image-scan` (Trivy) and `make image-run`. `make image-run` migrates and seeds a SQLite volume, then serves on :8000.
 - `LICENSE`: MIT. Author, license (`license = "MIT"`) and license file declared in `pyproject.toml`.
-
-### Changed
-- `Dockerfile`: the build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME` and the OCI labels) is declared after the slow layers, so a rebuild with new metadata reuses the `apt-get upgrade` and virtual-environment layers (about 1 s instead of about 35 s). Image license label set to `MIT`.
 
 ## [1.0.0] - 2026-11-16
 
