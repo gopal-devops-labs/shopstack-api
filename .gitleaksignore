@@ -1,0 +1,8 @@
+# Reviewed gitleaks findings (milestone 3, Dec 15, 2026). Each line is one finding's fingerprint:
+# commit:file:rule:line. New findings still fail the scan.
+#
+# curl-auth-header in README.md at the 1.0.0 commit: the curl examples used `local-dev-admin-key`,
+# the documented placeholder from .env.example (local development only, never deployed).
+# The README now reads the key from $ADMIN_API_KEY instead.
+b11bcabda1b725acf8253201422a1fce388da1ec:README.md:curl-auth-header:63
+b11bcabda1b725acf8253201422a1fce388da1ec:README.md:curl-auth-header:67

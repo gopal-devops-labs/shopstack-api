@@ -59,15 +59,17 @@ To run the whole store (web + API), use the [`shopstack`](https://github.com/gop
 | `GET /api/v1/orders?email=` | | Orders for an email, newest first | 200, 422 |
 | `GET /api/v1/orders/{id}` | | One order | 200, 404 |
 
-Every `/api/v1` route can also return 503 when fault injection is on. Admin writes need the `X-API-Key` header matching `ADMIN_API_KEY` (`local-dev-admin-key` in `.env.example`):
+Every `/api/v1` route can also return 503 when fault injection is on. Admin writes need the `X-API-Key` header matching `ADMIN_API_KEY` (`local-dev-admin-key` in `.env.example`). The examples read the key from your shell, so no key is typed into a command:
 
 ```bash
+export ADMIN_API_KEY=local-dev-admin-key   # the .env.example value; never a real key in shell history
+
 curl -s -X POST localhost:8000/api/v1/products \
-  -H 'X-API-Key: local-dev-admin-key' -H 'Content-Type: application/json' \
+  -H "X-API-Key: $ADMIN_API_KEY" -H 'Content-Type: application/json' \
   -d '{"sku":"TB-9001","name":"Travel Backpack","description":"Carry-on size.","price":59.50,"stock":7}'
 
 curl -s -X PATCH localhost:8000/api/v1/products/7 \
-  -H 'X-API-Key: local-dev-admin-key' -H 'Content-Type: application/json' -d '{"stock":20}'
+  -H "X-API-Key: $ADMIN_API_KEY" -H 'Content-Type: application/json' -d '{"stock":20}'
 
 curl -s -X POST localhost:8000/api/v1/orders -H 'Content-Type: application/json' \
   -d '{"customer_email":"pat@example.com","items":[{"product_id":1,"quantity":2}]}'
