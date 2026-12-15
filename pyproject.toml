@@ -7,6 +7,7 @@ name = "shopstack-api"
 description = "ShopStack API: the middleware tier (products, orders, order events)"
 version = "1.0.0"
 authors = [{ name = "Gopal Sudarsanam" }]
+license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 # Direct dependencies. Exact, tested versions of everything are pinned in requirements.txt.

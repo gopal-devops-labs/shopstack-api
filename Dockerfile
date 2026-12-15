@@ -44,26 +44,9 @@ RUN pip install --no-deps . \
 # hadolint ignore=DL3006
 FROM ${PYTHON_IMAGE} AS runtime
 
-# Build metadata, set by CI (make image passes them too). Shown by /version.
-ARG APP_VERSION=""
-ARG GIT_SHA=unknown
-ARG BUILD_TIME=unknown
-
-LABEL org.opencontainers.image.title="shopstack-api" \
-      org.opencontainers.image.description="ShopStack API tier (products, orders, order events)" \
-      org.opencontainers.image.source="https://github.com/gopal-devops-labs/shopstack-api" \
-      org.opencontainers.image.authors="Gopal Sudarsanam" \
-      org.opencontainers.image.licenses="LicenseRef-All-Rights-Reserved" \
-      org.opencontainers.image.version="${APP_VERSION}" \
-      org.opencontainers.image.revision="${GIT_SHA}" \
-      org.opencontainers.image.created="${BUILD_TIME}"
-
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    APP_VERSION=${APP_VERSION} \
-    GIT_SHA=${GIT_SHA} \
-    BUILD_TIME=${BUILD_TIME} \
     LOG_FORMAT=json
 
 # 1. Apply Debian security updates published since the base image was built
@@ -83,6 +66,26 @@ RUN apt-get update \
     && chown app:app /app/data
 
 COPY --from=build /opt/venv /opt/venv
+
+# Build metadata, set by CI (make image passes them too). Shown by /version.
+# Declared after the slow layers: these values change on every build, and an
+# ARG declared earlier would invalidate the cache of every RUN below it.
+ARG APP_VERSION=""
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
+
+LABEL org.opencontainers.image.title="shopstack-api" \
+      org.opencontainers.image.description="ShopStack API tier (products, orders, order events)" \
+      org.opencontainers.image.source="https://github.com/gopal-devops-labs/shopstack-api" \
+      org.opencontainers.image.authors="Gopal Sudarsanam" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.created="${BUILD_TIME}"
+
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_SHA=${GIT_SHA} \
+    BUILD_TIME=${BUILD_TIME}
 
 WORKDIR /app
 USER 10001:10001
