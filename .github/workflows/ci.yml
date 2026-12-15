@@ -1,0 +1,47 @@
+# CI for shopstack-api: every pull request and every push to main (milestone 3).
+# The steps live in the shared library gopal-devops-labs/shopstack-ci (pinned to v1).
+name: ci
+run-name: "ci: ${{ github.event_name == 'pull_request' && format('PR#{0} {1}', github.event.pull_request.number, github.event.pull_request.title) || github.ref_name }}"
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: gopal-devops-labs/shopstack-ci/.github/workflows/python-checks.yml@v1
+    with:
+      postgres: true
+      contract-check: true
+
+  breaking:
+    if: github.event_name == 'pull_request'
+    uses: gopal-devops-labs/shopstack-ci/.github/workflows/openapi-breaking.yml@v1
+
+  hygiene:
+    uses: gopal-devops-labs/shopstack-ci/.github/workflows/repo-hygiene.yml@v1
+    with:
+      shell-scripts: scripts/*.sh
+
+  image:
+    needs: [checks, hygiene]
+    # Pull requests build, scan and smoke-test only; pushes to main also publish a signed sha- image.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: gopal-devops-labs/shopstack-ci/.github/workflows/container-image.yml@v1
+    with:
+      image-name: shopstack-api
+      push: ${{ github.event_name == 'push' }}
+      smoke-script: scripts/ci_image_smoke.sh
