@@ -242,10 +242,6 @@
             "title": "Id",
             "type": "integer"
           },
-          "in_stock": {
-            "title": "In Stock",
-            "type": "boolean"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -275,7 +271,6 @@
           "description",
           "price",
           "stock",
-          "in_stock",
           "created_at",
           "updated_at"
         ],
