@@ -162,7 +162,7 @@ Each requirement has an ID. "Verified by" names the test in `tests/` that proves
 | NFR-SEC-02 | All database access uses parameterized queries through the ORM. User search input can't act as a SQL wildcard (PRD-03). |
 | NFR-SEC-03 | All input is validated at the edge: unknown fields are rejected, and every string has a length limit and every number a range (ADM-03, ORD-01). |
 | NFR-SEC-04 | Every response sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. |
-| NFR-SEC-05 | The container image runs as a non-root user (uid 10001) and has no build tools or pip. Container hardening is defined in `shopstack-containers`. |
+| NFR-SEC-05 | The container image runs as a non-root user (uid 10001) and has no build tools or pip. Container hardening is defined in the system repo's Compose stack (`shopstack/compose/`) and, from milestone 4, in this repo's Helm chart. |
 | NFR-REL-01 | PostgreSQL connections time out after 5 s. Queries are cancelled by the server after `DB_STATEMENT_TIMEOUT_MS` (default 5,000; 0 means no limit). Dead connections are detected before use (pre-ping), and connections are replaced after 30 minutes. Statement timeout verified by `test_statement_timeout_cancels_slow_query` (PostgreSQL only; skipped on SQLite). |
 | NFR-REL-02 | On SIGTERM the service stops accepting new requests and finishes in-flight ones (Uvicorn graceful shutdown, 20 s in the container image). |
 | NFR-REL-03 | Migrations must stay backward compatible with the previous release (expand first, contract later), because old and new versions run side by side during a rolling update (OPS-02). |
