@@ -37,11 +37,15 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- include "shopstack-api.podSecurityContext" . | nindent 8 }}
-      # Spread replicas across nodes; still schedules on a single-node cluster.
+      # Spread replicas across nodes; still schedules on a single-node cluster. matchLabelKeys spreads
+      # each revision on its own: without it, old pods count during a rollout and the new ones pile up
+      # on the other node.
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: ScheduleAnyway
+          matchLabelKeys:
+            - pod-template-hash
           labelSelector:
             matchLabels:
               {{- include "shopstack-api.selectorLabels" . | nindent 14 }}
