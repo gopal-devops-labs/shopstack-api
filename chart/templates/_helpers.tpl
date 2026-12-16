@@ -72,3 +72,23 @@ capabilities:
     medium: Memory
     sizeLimit: 64Mi
 {{- end -}}
+
+{{/*
+Egress rule to the database, shared by the API's NetworkPolicy and the Jobs' one.
+networkPolicy.database.cidrs set: a database outside the cluster (Azure Database for PostgreSQL,
+Amazon RDS), reached by address. Otherwise: database pods in the namespace, by label (the kind lab).
+*/}}
+{{- define "shopstack-api.databaseEgress" -}}
+- to:
+    {{- with .Values.networkPolicy.database.cidrs }}
+    {{- range . }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    {{- else }}
+    - podSelector:
+        {{- toYaml .Values.networkPolicy.database.podSelector | nindent 8 }}
+    {{- end }}
+  ports:
+    - { protocol: TCP, port: {{ .Values.networkPolicy.database.port }} }
+{{- end }}

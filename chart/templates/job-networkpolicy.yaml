@@ -21,9 +21,5 @@ spec:
       - { key: app.kubernetes.io/component, operator: In, values: [migrate, seed] }
   policyTypes: [Egress]
   egress:
-    - to:
-        - podSelector:
-            {{- toYaml .Values.networkPolicy.database.podSelector | nindent 12 }}
-      ports:
-        - { protocol: TCP, port: {{ .Values.networkPolicy.database.port }} }
+    {{- include "shopstack-api.databaseEgress" . | nindent 4 }}
 {{- end }}

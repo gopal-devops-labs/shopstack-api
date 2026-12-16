@@ -2,3 +2,7 @@
 # Turns on every optional object so all templates are checked.
 seed:
   enabled: true
+# The managed-database egress rule (ipBlock); the default (podSelector) is what the kind lab deploys.
+networkPolicy:
+  database:
+    cidrs: ["10.20.30.0/24"]

@@ -67,10 +67,14 @@ networkPolicy:
           app.kubernetes.io/name: shopstack-web
   # Where the database is, for the egress rule.
   database:
+    port: 5432
+    # In-cluster database (the kind lab): pods with these labels, in this namespace.
     podSelector:
       matchLabels:
         app.kubernetes.io/name: postgres
-    port: 5432
+    # Managed database outside the cluster (Azure Database for PostgreSQL, Amazon RDS): its private
+    # address range(s), for example the private endpoint's subnet. When set, used instead of podSelector.
+    cidrs: []
 
 # Database migration Job, run as a Helm hook before install and every upgrade (spec K8S-14).
 migration:

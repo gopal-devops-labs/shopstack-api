@@ -96,9 +96,14 @@
         "database": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["podSelector", "port"],
+          "required": ["port"],
           "properties": {
             "podSelector": { "$ref": "#/definitions/labelSelector" },
+            "cidrs": {
+              "description": "Address ranges of a database outside the cluster; when not empty, used instead of podSelector",
+              "type": "array",
+              "items": { "type": "string", "pattern": "^[0-9A-Fa-f:.]+/[0-9]{1,3}$" }
+            },
             "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
           }
         }
