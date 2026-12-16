@@ -26,6 +26,7 @@ This repo is one independently built, versioned and deployed unit. Its only conn
 - [Testing](#testing)
 - [Running against PostgreSQL](#running-against-postgresql)
 - [Container image](#container-image)
+- [Helm chart](#helm-chart)
 - [Contract for platform projects](#contract-for-platform-projects)
 - [Versioning and releases](#versioning-and-releases)
 - [Troubleshooting](#troubleshooting)
@@ -105,6 +106,7 @@ shopstack-api/
 ├── requirements-dev.txt      # pytest, ruff, jsonschema
 ├── .env.example              # local settings template (copy to .env; never commit .env)
 ├── contract/openapi.json     # the published API contract (generated; committed)
+├── chart/                    # Helm chart (milestone 4): see chart/README.md
 ├── specs/spec.md             # requirements with IDs, each traced to its tests
 ├── scripts/
 │   ├── run_local.sh          # migrate, seed, serve on :8000
@@ -273,6 +275,17 @@ One image, three commands:
 - **`.dockerignore` is an allow-list,** so `.env`, `.git`, `.venv` and local databases can never end up in the image.
 - **SQLite** is written to `/app/data` (mount a volume). With PostgreSQL (`DATABASE_URL` or `DATABASE_URL_FILE`), the container needs no writable disk.
 
+## Helm chart
+
+[`chart/`](chart/README.md) deploys the API on Kubernetes: Pod Security `restricted`, secrets mounted as files from an existing Secret, the migration as a `pre-install,pre-upgrade` hook Job, HPA, PodDisruptionBudget, NetworkPolicy (web tier in; database out, by pod label or, for a managed database, by address) and a `helm test` pod. CI lints, renders, validates and scans it on every pull request, requires a version bump when it changes, and publishes and signs new versions from `main`:
+
+```bash
+helm upgrade --install shopstack-api oci://ghcr.io/gopal-devops-labs/charts/shopstack-api --version 0.2.0 \
+  --namespace shopstack --values my-environment.yaml --wait --rollback-on-failure
+```
+
+What the platform must provide (namespace, Secret, PostgreSQL), every value, and how to verify the signature: [chart/README.md](chart/README.md). The kind lab that runs it, with the results of nine failure drills: [shopstack `kind/`](https://github.com/gopal-devops-labs/shopstack/tree/main/kind).
+
 ## Contract for platform projects
 
 | Topic | Value |
@@ -280,7 +293,8 @@ One image, three commands:
 | Image | `Dockerfile` in this repo; runs as uid 10001, port 8000 ([Container image](#container-image)) |
 | Install (without containers) | `pip install -r requirements.txt && pip install --no-deps .` |
 | Start command | `uvicorn --factory shopstack_api.main:create_app --host 0.0.0.0 --port 8000` (the image's default command) |
-| Release step | `python -m shopstack_api migrate` once per release, before rollout |
+| Release step | `python -m shopstack_api migrate` once per release, before rollout (a hook Job in the Helm chart) |
+| Kubernetes | Helm chart `oci://ghcr.io/gopal-devops-labs/charts/shopstack-api` ([chart/README.md](chart/README.md)) |
 | Liveness / readiness | `/healthz` / `/readyz` (probe `timeoutSeconds` of 3 or more) |
 | Metrics | `/metrics` on port 8000 |
 | Logs | JSON on stdout |
@@ -297,7 +311,7 @@ One image, three commands:
 - [Semantic Versioning](https://semver.org/) on git tags (`v1.0.0`), recorded in [CHANGELOG.md](CHANGELOG.md). The version is in `pyproject.toml` and `shopstack_api/__init__.py`; the pipeline also injects `APP_VERSION` and `GIT_SHA` into the image.
 - The release version and the URL version are different things: `v1.4.2` of this service still serves `/api/v1`. Only a breaking contract change needs `/api/v2` and a new major version.
 - **Deploy order:** API before web. A new web release may rely on a field that only the new API has; an older web release must keep working with the new API (that is what "backward compatible" means here).
-- **CI (milestone 3):** every pull request and push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml), built from the shared library [`shopstack-ci`](https://github.com/gopal-devops-labs/shopstack-ci) (`@v1`): ruff, pip-audit, pytest on SQLite and PostgreSQL 17, the contract check, an oasdiff breaking-change check against `main` (pull requests), gitleaks, actionlint, ShellCheck, then hadolint, one image build, a Trivy gate and `scripts/ci_image_smoke.sh` against the image. Pushes to `main` publish `ghcr.io/gopal-devops-labs/shopstack-api:sha-<7>` with an SBOM attestation and a keyless cosign signature; there is no `latest` tag.
+- **CI (milestone 3):** every pull request and push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml), built from the shared library [`shopstack-ci`](https://github.com/gopal-devops-labs/shopstack-ci) (`@v1`): ruff, pip-audit, pytest on SQLite and PostgreSQL 17, the contract check, an oasdiff breaking-change check against `main` (pull requests), gitleaks, actionlint, ShellCheck, then hadolint, one image build, a Trivy gate and `scripts/ci_image_smoke.sh` against the image. The `chart` job (milestone 4) lints, renders, validates (kubeconform) and scans (Trivy) the Helm chart and fails a pull request that changes it without raising its version. Pushes to `main` publish `ghcr.io/gopal-devops-labs/shopstack-api:sha-<7>` with an SBOM attestation and a keyless cosign signature; there is no `latest` tag. A new chart version is published to `oci://ghcr.io/gopal-devops-labs/charts/shopstack-api` and signed.
 - **Releasing:** raise the version in `pyproject.toml` and `shopstack_api/__init__.py`, move the CHANGELOG entries under `## [X.Y.Z] - date`, commit, then push a tag `vX.Y.Z`. [`release.yml`](.github/workflows/release.yml) refuses a tag that doesn't match, then publishes `X.Y.Z` and `X.Y`, signs, attests and creates the GitHub Release with the SBOM. How to verify an image: [shopstack-ci README](https://github.com/gopal-devops-labs/shopstack-ci#verifying-an-image).
 
 ## Troubleshooting
