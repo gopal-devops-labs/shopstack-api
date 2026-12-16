@@ -1,0 +1,4 @@
+# Values CI uses to render and scan the chart (helm-chart.yml in shopstack-ci).
+# Turns on every optional object so all templates are checked.
+seed:
+  enabled: true

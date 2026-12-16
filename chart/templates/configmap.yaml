@@ -1,0 +1,19 @@
+# Non-secret settings (spec K8S-03). Secrets are files: *_FILE points at the mounted Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "shopstack-api.fullname" . }}
+  labels:
+    {{- include "shopstack-api.labels" . | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.config.environment | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  DOCS_ENABLED: {{ .Values.config.docsEnabled | quote }}
+  DB_POOL_SIZE: {{ .Values.config.dbPoolSize | quote }}
+  DB_STATEMENT_TIMEOUT_MS: {{ .Values.config.dbStatementTimeoutMs | quote }}
+  READINESS_TIMEOUT_SECONDS: {{ .Values.config.readinessTimeoutSeconds | quote }}
+  CHAOS_LATENCY_MS: {{ .Values.config.chaosLatencyMs | quote }}
+  CHAOS_ERROR_RATE: {{ .Values.config.chaosErrorRate | quote }}
+  DATABASE_URL_FILE: /run/secrets/shopstack-api/database_url
+  ADMIN_API_KEY_FILE: /run/secrets/shopstack-api/admin_api_key

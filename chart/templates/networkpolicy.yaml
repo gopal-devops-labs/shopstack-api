@@ -1,0 +1,34 @@
+{{- if .Values.networkPolicy.enabled }}
+# Who may call the API, and where the API may connect (spec K8S-07). The
+# platform's default-deny policy blocks everything else; DNS is allowed there.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "shopstack-api.fullname" . }}
+  labels:
+    {{- include "shopstack-api.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "shopstack-api.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- with .Values.networkPolicy.ingressFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        # The `helm test` pod of this release.
+        - podSelector:
+            matchLabels:
+              {{- include "shopstack-api.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: test
+      ports:
+        - { protocol: TCP, port: 8000 }
+  egress:
+    - to:
+        - podSelector:
+            {{- toYaml .Values.networkPolicy.database.podSelector | nindent 12 }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.networkPolicy.database.port }} }
+{{- end }}

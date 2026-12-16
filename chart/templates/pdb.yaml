@@ -1,0 +1,16 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+# Keep at least one API pod during voluntary disruptions such as node drains
+# and cluster upgrades (spec K8S-12).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "shopstack-api.fullname" . }}
+  labels:
+    {{- include "shopstack-api.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "shopstack-api.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+{{- end }}

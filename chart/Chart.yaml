@@ -1,0 +1,16 @@
+apiVersion: v2
+name: shopstack-api
+description: ShopStack API tier (FastAPI) with its database migration as a Helm hook
+type: application
+# The chart's own version (raise it for any change under chart/); appVersion is the app release it deploys.
+version: 0.1.0
+appVersion: "1.1.1"
+kubeVersion: ">=1.33.0-0"
+home: https://github.com/gopal-devops-labs/shopstack-api
+sources:
+  - https://github.com/gopal-devops-labs/shopstack-api
+maintainers:
+  - name: Gopal Sudarsanam
+    url: https://github.com/charyulu
+annotations:
+  artifacthub.io/license: MIT

@@ -1,0 +1,89 @@
+# Default values for the shopstack-api chart. Every value is checked by
+# values.schema.json; environment-specific values (kind, AKS, EKS) live with the
+# environment (shopstack/kind/values/ now, shopstack-gitops from milestone 5).
+
+image:
+  repository: ghcr.io/gopal-devops-labs/shopstack-api
+  # Empty = the chart's appVersion. Never `latest`.
+  tag: ""
+  # Optional sha256 digest; wins over the tag when set (e.g. "sha256:abc...").
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# Name of an existing Secret with the keys `database_url` and `admin_api_key`.
+# The chart never contains secret values; the Secret comes from the platform
+# (a script on kind, Sealed Secrets in milestone 6, External Secrets in the cloud).
+existingSecret: shopstack-api
+
+# Non-secret settings, passed as environment variables through a ConfigMap.
+config:
+  environment: kubernetes
+  logLevel: INFO
+  logFormat: json
+  docsEnabled: false
+  dbPoolSize: 5
+  dbStatementTimeoutMs: 5000
+  readinessTimeoutSeconds: 2
+  # Fault injection for drills; keep at 0 outside a drill.
+  chaosLatencyMs: 0
+  chaosErrorRate: 0
+
+service:
+  port: 8000
+
+# Used only when autoscaling is off; with autoscaling on, the HPA owns the replica count.
+replicaCount: 2
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  # How long the load must stay low before scaling down (Kubernetes default: 300).
+  scaleDownStabilizationSeconds: 300
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1"
+    memory: 384Mi
+
+# Pause before SIGTERM so the Service stops sending traffic first (spec K8S-09).
+preStopSleepSeconds: 5
+terminationGracePeriodSeconds: 30
+
+networkPolicy:
+  enabled: true
+  # Pods allowed to call the API (in this namespace).
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: shopstack-web
+  # Where the database is, for the egress rule.
+  database:
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: postgres
+    port: 5432
+
+# Database migration Job, run as a Helm hook before install and every upgrade (spec K8S-14).
+migration:
+  enabled: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 300
+
+# Sample catalog Job, run as a Helm hook after install and upgrade (spec K8S-15). Lab only.
+seed:
+  enabled: false
+
+# `helm test` pod that checks /readyz through the Service (spec K8S-17).
+tests:
+  enabled: true
+
+podAnnotations: {}

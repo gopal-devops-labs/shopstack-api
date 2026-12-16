@@ -1,0 +1,14 @@
+# Trivy misconfiguration findings accepted for this chart, with the reason.
+# Gate: MEDIUM and above (helm-chart.yml in shopstack-ci). Review on every chart change.
+
+# KSV-01010 "ConfigMap with sensitive content": a name-based guess that flags
+# ADMIN_API_KEY_FILE (a file path,
+# /run/secrets/...), DB_STATEMENT_TIMEOUT_MS and LOG_LEVEL (plain settings). No secret is ever in the ConfigMap: secrets come from a
+# Kubernetes Secret mounted as files, the values schema has no secret fields, and
+# gitleaks scans the repo.
+KSV-01010
+
+# KSV-0125 "Restrict container images to trusted registries": the image is
+# ghcr.io/gopal-devops-labs, our own registry; the cluster's admission policy
+# (Kyverno, milestone 6) only admits images signed by the shopstack-ci workflow.
+KSV-0125
