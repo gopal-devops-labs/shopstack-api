@@ -4,6 +4,14 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-16
+
+No change to the API or its contract (only the version number in `contract/openapi.json`). First version whose image CI builds, signs and publishes with SemVer tags (`1.1.1`, `1.1`).
+
+### Added
+- `chart/`: Helm chart for Kubernetes (milestone 4). Runs under Pod Security `restricted`; secrets mounted as files from an existing Secret; migration as a `pre-install,pre-upgrade` hook Job and optional seed as a `post-install,post-upgrade` hook Job; HPA, PodDisruptionBudget, NetworkPolicy (ingress from the web tier, egress to PostgreSQL only); `helm test` against `/readyz`; strict `values.schema.json`.
+- CI `chart` job (shopstack-ci `helm-chart.yml`): lint, render, kubeconform, Trivy misconfiguration gate; a changed chart must raise its version; `main` publishes and signs new chart versions to `oci://ghcr.io/gopal-devops-labs/charts/shopstack-api`.
+
 ## [1.1.0] - 2026-12-15
 
 ### Changed
