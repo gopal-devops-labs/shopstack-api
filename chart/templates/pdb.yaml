@@ -1,6 +1,6 @@
 {{- if .Values.podDisruptionBudget.enabled }}
 # Keep at least one API pod during voluntary disruptions such as node drains
-# and cluster upgrades (spec K8S-12).
+# and cluster upgrades.
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

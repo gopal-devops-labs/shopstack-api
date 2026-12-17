@@ -2,9 +2,9 @@
 
 The generated document is committed as contract/openapi.json, and a test fails
 when the code and the committed file differ. So every contract change shows up
-in a pull request as a diff of that file, where reviewers (and, later, a CI
-breaking-change check) can see it. Consumers such as shopstack-web pin a copy
-of this file from a released tag and test against it.
+in a pull request as a diff of that file, where reviewers and the CI
+breaking-change check see it. Consumers pin a copy of this file from a
+released tag and test against it.
 """
 
 from __future__ import annotations

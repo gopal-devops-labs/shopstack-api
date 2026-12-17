@@ -10,5 +10,5 @@ KSV-01010
 
 # KSV-0125 "Restrict container images to trusted registries": the image is
 # ghcr.io/gopal-devops-labs, our own registry; the cluster's admission policy
-# (Kyverno, milestone 6) only admits images signed by the shopstack-ci workflow.
+# (Kyverno) only admits images signed by the shopstack-ci workflow.
 KSV-0125

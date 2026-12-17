@@ -144,7 +144,7 @@ def log_lines(capsys) -> list[dict]:
 
 
 def test_unexpected_error_returns_generic_500(make_client, seeded, capsys, monkeypatch):
-    """ERR-03: a generic 500 for the client; the details go to the log only."""
+    """A generic 500 for the client; the details go to the log only."""
     import shopstack_api.services
 
     def broken(*_args, **_kwargs):
@@ -162,16 +162,16 @@ def test_unexpected_error_returns_generic_500(make_client, seeded, capsys, monke
 
 
 def test_request_log_line(make_client, seeded, capsys):
-    """OPS-06: one JSON line per request with the request ID; no query string; probes and scrapes not logged."""
+    """One JSON line per request with the request ID; no query string; probes and scrapes not logged."""
     client = make_client(log_format="json")
     capsys.readouterr()  # drop the startup lines
-    client.get("/api/v1/products", params={"q": "private-search"}, headers={"X-Request-ID": "ops-06-check"})
+    client.get("/api/v1/products", params={"q": "private-search"}, headers={"X-Request-ID": "log-line-check"})
     for path in ("/healthz", "/readyz", "/metrics"):
         assert client.get(path).status_code == 200
     requests = [line for line in log_lines(capsys) if line["msg"] == "request"]
     assert len(requests) == 1
     line = requests[0]
-    assert line["request_id"] == "ops-06-check"
+    assert line["request_id"] == "log-line-check"
     assert line["path"] == "/api/v1/products"
     assert "private-search" not in json.dumps(line)  # query strings can hold personal data
     assert (line["method"], line["route"], line["status"]) == ("GET", "/api/v1/products", 200)

@@ -98,7 +98,7 @@ def test_get_and_list_orders(client):
 
 
 def test_order_keeps_name_and_price_snapshot(client):
-    """ORD-06: an order shows the name and price at the time it was placed."""
+    """An order shows the name and price at the time it was placed."""
     placed = client.post("/api/v1/orders", json=order(1, 1)).json()
     renamed = client.patch("/api/v1/products/1", json={"name": "Keyboard v2", "price": 99.99}, headers=ADMIN)
     assert renamed.status_code == 200
@@ -107,7 +107,7 @@ def test_order_keeps_name_and_price_snapshot(client):
 
 
 def test_order_list_stops_at_50_newest_first(client, seeded):
-    """ORD-08: at most 50 orders per customer, newest first; older ones are left out."""
+    """At most 50 orders per customer, newest first; older ones are left out."""
     assert client.patch("/api/v1/products/1", json={"stock": 100}, headers=ADMIN).status_code == 200
     with Session(seeded) as session:
         ids = [svc.place_order(session, "pat@example.com", [OrderItemIn(product_id=1, quantity=1)]).id

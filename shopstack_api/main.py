@@ -316,7 +316,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
     )
     def update_product(product_id: int, body: ProductUpdate, session: SessionDep):
         changes = body.changes()
-        if not changes:  # ADM-06: an empty body, or only nulls, would silently change nothing
+        if not changes:  # an empty body, or only nulls, would silently change nothing
             raise ApiError(422, "validation_failed", NOTHING_TO_UPDATE, details=[NOTHING_TO_UPDATE])
         product = svc.update_product(session, product_id, changes)
         log.info("product updated", extra={"fields": {"product_id": product_id, "fields_changed": sorted(changes)}})

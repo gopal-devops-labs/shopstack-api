@@ -1,4 +1,4 @@
-# Release shopstack-api: push a tag vX.Y.Z that matches pyproject.toml (milestone 3, spec CI-13).
+# Release shopstack-api: push a tag vX.Y.Z that matches pyproject.toml.
 name: release
 run-name: "release ${{ github.ref_name }}"
 

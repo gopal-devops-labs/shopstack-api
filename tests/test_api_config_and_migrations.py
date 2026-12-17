@@ -112,7 +112,7 @@ def test_cli_reports_config_errors(database_url):
 
 
 def test_statement_timeout_cancels_slow_query(database_url):
-    """NFR-REL-01: PostgreSQL cancels a query that runs longer than DB_STATEMENT_TIMEOUT_MS."""
+    """PostgreSQL cancels a query that runs longer than DB_STATEMENT_TIMEOUT_MS."""
     if backend_name(database_url) != "postgresql":
         pytest.skip("statement_timeout is a PostgreSQL setting; run `make test-postgres`")
     engine = create_db_engine(database_url, statement_timeout_ms=200)

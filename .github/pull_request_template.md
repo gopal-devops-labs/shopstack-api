@@ -14,4 +14,4 @@
 <!-- Additive (new optional field, new endpoint) = minor release.
      Removed/renamed field, changed type, new required request field = breaking:
      needs a new major version and /api/v2, or an expand-and-contract plan.
-     Consumers to tell: shopstack-web. -->
+     Tell every client team that pins the contract. -->

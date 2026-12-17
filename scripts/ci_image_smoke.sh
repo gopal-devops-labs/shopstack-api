@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test a freshly built API image before it is pushed (milestone 3, spec CI-09):
+# Smoke test a freshly built API image before it is pushed:
 # migrate and seed a SQLite volume, start the API, then run scripts/smoke_test.py --write.
 #
 #   scripts/ci_image_smoke.sh shopstack-api:ci

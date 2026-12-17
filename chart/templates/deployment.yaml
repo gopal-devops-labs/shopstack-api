@@ -13,7 +13,7 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      # Add a new pod before removing an old one (spec K8S-11).
+      # Add a new pod before removing an old one.
       maxSurge: 1
       maxUnavailable: 0
   selector:
@@ -26,7 +26,7 @@ spec:
         {{- include "shopstack-api.labels" . | nindent 8 }}
         app.kubernetes.io/component: api
       annotations:
-        # A config change rolls the pods (spec K8S-03).
+        # A config change rolls the pods.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}

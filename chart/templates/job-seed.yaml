@@ -1,5 +1,5 @@
 {{- if .Values.seed.enabled }}
-# Sample catalog, after install and upgrade (spec K8S-15). Idempotent. Lab only.
+# Sample catalog, after install and upgrade. Idempotent. Lab only.
 apiVersion: batch/v1
 kind: Job
 metadata:

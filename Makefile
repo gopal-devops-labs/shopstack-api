@@ -1,11 +1,12 @@
 # shopstack-api developer commands. Run `make help` for the list.
-# Platform work (Kubernetes, Terraform, Ansible, pipelines) lives in the platform
-# projects. The one exception is the Dockerfile: the image is this repo's release artifact.
+# This repo ships its own release artifacts: the image (Dockerfile), the Helm chart
+# (chart/) and a local stack (compose.yaml). Environments live in the platform repos.
 
 PYTHON ?= python3.13
 VENV   := .venv
 BIN    := $(VENV)/bin
 API_URL ?= http://localhost:8000
+COMPOSE ?= docker compose
 
 # Container image (make image / image-scan / image-run)
 IMAGE      ?= shopstack-api
@@ -15,7 +16,7 @@ GIT_SHA    := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock lint format test test-postgres contract contract-check migrate migrate-sql seed run smoke smoke-write image image-scan image-run clean
+.PHONY: help setup lock lint format test test-postgres contract contract-check migrate migrate-sql seed run smoke smoke-write image image-scan image-run compose-secrets compose-network compose-up compose-test compose-ps compose-logs compose-down compose-reset clean
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-15s %s\n", $$1, $$2}'
@@ -81,6 +82,34 @@ image-run: ## Run the image on :8000 with SQLite in a named volume (migrates and
 	docker run --rm -v shopstack-api-data:/app/data $(IMAGE):$(IMAGE_TAG) python -m shopstack_api migrate
 	docker run --rm -v shopstack-api-data:/app/data $(IMAGE):$(IMAGE_TAG) python -m shopstack_api seed
 	docker run --rm -p 8000:8000 -v shopstack-api-data:/app/data -e LOG_FORMAT=text $(IMAGE):$(IMAGE_TAG)
+
+# --- Local stack: Docker Compose with PostgreSQL (compose.yaml) -------------
+
+compose-secrets: ## Create local secrets once (.local/secrets/, git-ignored)
+	@./scripts/init_compose_secrets.sh
+
+compose-network: ## Create the shared `shopstack` network that clients of the API join
+	@docker network inspect shopstack >/dev/null 2>&1 || docker network create shopstack
+
+compose-up: compose-secrets compose-network ## Build the image, start API + PostgreSQL, wait until healthy
+	APP_VERSION=$(VERSION) GIT_SHA=$(GIT_SHA) BUILD_TIME=$(BUILD_TIME) $(COMPOSE) up --build --detach --wait
+	@echo "API: $(API_URL)/api/v1/products   docs: $(API_URL)/docs"
+
+compose-test: compose-up ## Start the stack and run the smoke test (places a test order)
+	python3 scripts/smoke_test.py --url $(API_URL) --write
+
+compose-ps: ## Show service status and health
+	$(COMPOSE) ps --all
+
+compose-logs: ## Follow logs (one service: make compose-logs S=api)
+	$(COMPOSE) logs --follow $(S)
+
+compose-down: ## Stop the stack (keeps the database volume)
+	$(COMPOSE) down
+
+compose-reset: ## Stop the stack and delete the database volume and local secrets
+	$(COMPOSE) down --volumes
+	rm -rf .local/secrets
 
 clean: ## Remove caches and the local SQLite database
 	rm -rf .pytest_cache .ruff_cache data build *.egg-info

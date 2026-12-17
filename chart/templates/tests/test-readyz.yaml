@@ -1,5 +1,5 @@
 {{- if .Values.tests.enabled }}
-# `helm test`: check /readyz through the Service (spec K8S-17). Uses the API's
+# `helm test`: check /readyz through the Service. Uses the API's
 # own image (Python's standard library), so no extra image is pulled.
 {{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1

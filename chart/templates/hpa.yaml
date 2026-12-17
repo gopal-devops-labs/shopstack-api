@@ -1,5 +1,5 @@
 {{- if .Values.autoscaling.enabled }}
-# Scale on CPU (spec K8S-13). Needs metrics-server (or the cloud's metrics pipeline).
+# Scale on CPU. Needs metrics-server (or the cloud's metrics pipeline).
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

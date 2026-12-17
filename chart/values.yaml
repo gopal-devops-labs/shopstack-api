@@ -1,6 +1,6 @@
 # Default values for the shopstack-api chart. Every value is checked by
 # values.schema.json; environment-specific values (kind, AKS, EKS) live with the
-# environment (shopstack/kind/values/ now, shopstack-gitops from milestone 5).
+# environment, in the deployment (GitOps) repo, not in this chart.
 
 image:
   repository: ghcr.io/gopal-devops-labs/shopstack-api
@@ -12,7 +12,7 @@ image:
 
 # Name of an existing Secret with the keys `database_url` and `admin_api_key`.
 # The chart never contains secret values; the Secret comes from the platform
-# (a script on kind, Sealed Secrets in milestone 6, External Secrets in the cloud).
+# (a script on kind, Sealed Secrets or External Secrets with Key Vault or Secrets Manager).
 existingSecret: shopstack-api
 
 # Non-secret settings, passed as environment variables through a ConfigMap.
@@ -54,7 +54,7 @@ resources:
     cpu: "1"
     memory: 384Mi
 
-# Pause before SIGTERM so the Service stops sending traffic first (spec K8S-09).
+# Pause before SIGTERM so the Service stops sending traffic first.
 preStopSleepSeconds: 5
 terminationGracePeriodSeconds: 30
 
@@ -76,17 +76,17 @@ networkPolicy:
     # address range(s), for example the private endpoint's subnet. When set, used instead of podSelector.
     cidrs: []
 
-# Database migration Job, run as a Helm hook before install and every upgrade (spec K8S-14).
+# Database migration Job, run as a Helm hook before install and every upgrade.
 migration:
   enabled: true
   backoffLimit: 1
   activeDeadlineSeconds: 300
 
-# Sample catalog Job, run as a Helm hook after install and upgrade (spec K8S-15). Lab only.
+# Sample catalog Job, run as a Helm hook after install and upgrade. Lab only.
 seed:
   enabled: false
 
-# `helm test` pod that checks /readyz through the Service (spec K8S-17).
+# `helm test` pod that checks /readyz through the Service.
 tests:
   enabled: true
 

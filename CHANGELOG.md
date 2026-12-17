@@ -4,22 +4,32 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+No change to the API, its contract or its image.
+
+### Added
+- `compose.yaml`: this service's own local stack (PostgreSQL → migrate → seed → API) with the container hardening used on Kubernetes and secrets as files. `make compose-up`, `compose-test`, `compose-down`, `compose-reset`. Clients in other Compose projects reach it as `shopstack-api:8000` on the shared `shopstack` network.
+- `docs/reference.md` (the detailed reference, moved out of the README) and `docs/adr/` (decisions on the API contract and schema ownership).
+
+### Changed
+- README rewritten around what this repo delivers: image, chart, contract, pipeline, operations.
+- Chart 0.2.1: comments only, no change to rendered objects.
+
 ## [1.1.1] - 2026-12-16
 
 No change to the API or its contract (only the version number in `contract/openapi.json`). First version whose image CI builds, signs and publishes with SemVer tags (`1.1.1`, `1.1`).
 
 ### Added
-- `chart/`: Helm chart for Kubernetes (milestone 4). Runs under Pod Security `restricted`; secrets mounted as files from an existing Secret; migration as a `pre-install,pre-upgrade` hook Job and optional seed as a `post-install,post-upgrade` hook Job; HPA, PodDisruptionBudget, NetworkPolicy (ingress from the web tier, egress to PostgreSQL only); `helm test` against `/readyz`; strict `values.schema.json`.
+- `chart/`: Helm chart for Kubernetes. Runs under Pod Security `restricted`; secrets mounted as files from an existing Secret; migration as a `pre-install,pre-upgrade` hook Job and optional seed as a `post-install,post-upgrade` hook Job; HPA, PodDisruptionBudget, NetworkPolicy (ingress from the web tier, egress to PostgreSQL only); `helm test` against `/readyz`; strict `values.schema.json`.
 - CI `chart` job (shopstack-ci `helm-chart.yml`): lint, render, kubeconform, Trivy misconfiguration gate; a changed chart must raise its version; `main` publishes and signs new chart versions to `oci://ghcr.io/gopal-devops-labs/charts/shopstack-api`.
 
 ## [1.1.0] - 2026-12-15
 
 ### Changed
-- **Behavior change:** `PATCH /api/v1/products/{id}` with nothing to update (an empty body `{}`, or only `null` values) now returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Before, it returned 200 and changed nothing, which hid client bugs (spec ADM-06, decision Q4). The 422 response was already in the contract, so `contract/openapi.json` changed only its version number.
+- **Behavior change:** `PATCH /api/v1/products/{id}` with nothing to update (an empty body `{}`, or only `null` values) now returns 422 `validation_failed` with the message `Nothing to update: send at least one of name, description, price, stock`. Before, it returned 200 and changed nothing, which hid client bugs. The 422 response was already in the contract, so `contract/openapi.json` changed only its version number.
 - `Dockerfile`: the build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME` and the OCI labels) is declared after the slow layers, so a rebuild with new metadata reuses the `apt-get upgrade` and virtual-environment layers (about 1 s instead of about 35 s). Image license label set to `MIT`.
 
 ### Added
-- Tests for the 8 requirements that had none: the 100-product and 50-order list limits, the 100-character search limit, rejecting `sku` in a `PATCH`, the order name and price snapshot, the generic 500 with details logged only, the request log line, and the PostgreSQL statement timeout. 63 tests in total; every requirement in `specs/spec.md` now has one.
+- Tests for 8 documented behaviors that had none: the 100-product and 50-order list limits, the 100-character search limit, rejecting `sku` in a `PATCH`, the order name and price snapshot, the generic 500 with details logged only, the request log line, and the PostgreSQL statement timeout. 63 tests in total.
 - `Dockerfile` and `.dockerignore`: two-stage image on `python:3.13-slim-trixie`, non-root (uid 10001), Debian security updates applied, pip removed from the runtime image, OCI labels, build metadata (`APP_VERSION`, `GIT_SHA`, `BUILD_TIME`) shown by `/version`. Trivy found no fixable HIGH/CRITICAL vulnerabilities when this was added.
 - `make image`, `make image-scan` (Trivy) and `make image-run`. `make image-run` migrates and seeds a SQLite volume, then serves on :8000.
 - `LICENSE`: MIT. Author, license (`license = "MIT"`) and license file declared in `pyproject.toml`.

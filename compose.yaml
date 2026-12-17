@@ -1,0 +1,152 @@
+# shopstack-api on Docker Compose: the API with PostgreSQL on one machine.
+#
+#   make compose-up      build the image from this checkout, start, wait until healthy
+#   make compose-test    the same, then run the smoke test (places a test order)
+#
+# Start order, enforced by depends_on conditions:
+#   postgres (healthy) -> migrate (exits 0) -> seed (exits 0) -> api (healthy)
+#
+# To run a published image instead of building one:
+#   API_IMAGE=ghcr.io/gopal-devops-labs/shopstack-api:1.1.1 make compose-up
+
+name: shopstack-api
+
+x-hardening: &hardening
+  # Least privilege: no Linux capabilities, no privilege escalation, read-only
+  # root filesystem (with PostgreSQL the service writes nothing to disk; /tmp is
+  # an in-memory tmpfs for Python's temporary files).
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+
+x-logging: &logging
+  # Rotate container logs so a chatty service can't fill the disk.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-image: &image
+  image: ${API_IMAGE:-shopstack-api:local}
+  build:
+    context: .
+    args:
+      APP_VERSION: ${APP_VERSION:-}
+      GIT_SHA: ${GIT_SHA:-unknown}
+      BUILD_TIME: ${BUILD_TIME:-unknown}
+
+x-env: &env
+  APP_ENV: compose
+  LOG_FORMAT: json
+  # Secrets arrive as files (Compose mounts them under /run/secrets/). The service
+  # reads NAME_FILE, so the same image works with Kubernetes Secret volumes and the
+  # Key Vault / Secrets Manager CSI drivers.
+  DATABASE_URL_FILE: /run/secrets/database_url
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shopstack
+      POSTGRES_DB: shopstack
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopstack -d shopstack"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    restart: unless-stopped
+    <<: *logging
+
+  # One-shot release step: apply database migrations, then exit. Runs once per
+  # deployment, before the new API version starts, never inside the API
+  # containers (several replicas would race each other).
+  migrate:
+    <<: [*image, *hardening, *logging]
+    command: ["python", "-m", "shopstack_api", "migrate"]
+    environment: *env
+    secrets: [database_url]
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # One-shot: load the sample catalog (idempotent). A lab convenience; a real
+  # environment loads reference data through a migration or not at all.
+  seed:
+    <<: [*image, *hardening, *logging]
+    command: ["python", "-m", "shopstack_api", "seed"]
+    environment: *env
+    secrets: [database_url]
+    networks: [backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    <<: [*image, *hardening, *logging]
+    environment:
+      <<: *env
+      ADMIN_API_KEY_FILE: /run/secrets/admin_api_key
+      DOCS_ENABLED: "true"
+      # Fault injection for drills: CHAOS_ERROR_RATE=0.2 make compose-up
+      CHAOS_LATENCY_MS: ${CHAOS_LATENCY_MS:-0}
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0}
+    secrets: [database_url, admin_api_key]
+    networks:
+      backend: {}
+      shopstack:
+        # How clients in other Compose projects (such as the web tier) reach the
+        # API: http://shopstack-api:8000 on the shared `shopstack` network.
+        aliases: [shopstack-api]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      # The image has no curl; Python's standard library does the probe.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 384M }
+    restart: unless-stopped
+
+networks:
+  # Private to this project: only the API and its jobs reach the database.
+  backend: {}
+  # Shared with clients of the API. Created by `make compose-up` (or
+  # `docker network create shopstack`) so the projects can start in any order.
+  shopstack:
+    external: true
+
+volumes:
+  pgdata: {}
+
+# File-based secrets, created once by `make compose-secrets` in .local/secrets/
+# (git-ignored, never sent to the image build).
+secrets:
+  db_password:
+    file: ./.local/secrets/db_password
+  database_url:
+    file: ./.local/secrets/database_url
+  admin_api_key:
+    file: ./.local/secrets/admin_api_key

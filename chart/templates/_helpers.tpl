@@ -22,7 +22,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 
-{{/* Image reference: a digest, if set, wins over the tag (spec K8S-04). */}}
+{{/* Image reference: a digest, if set, wins over the tag. */}}
 {{- define "shopstack-api.image" -}}
 {{- if .Values.image.digest -}}
 {{- printf "%s@%s" .Values.image.repository .Values.image.digest -}}
@@ -31,7 +31,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 {{- end -}}
 
-{{/* Pod security context shared by the Deployment, the Jobs and the test pod (spec K8S-05). */}}
+{{/* Pod security context shared by the Deployment, the Jobs and the test pod. */}}
 {{- define "shopstack-api.podSecurityContext" -}}
 runAsNonRoot: true
 runAsUser: 10001

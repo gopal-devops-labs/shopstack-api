@@ -1,9 +1,9 @@
 {{- if .Values.migration.enabled }}
 # Database migration, once per install or upgrade, before the new pods start
-# (spec K8S-14). If it fails, the upgrade stops and the old pods keep serving.
+# If it fails, the upgrade stops and the old pods keep serving.
 # Migrations must work with the previous release too (ADR 0003), because old
 # pods run against the new schema until the rollout finishes.
-# Argo CD (milestone 5) runs this hook in its PreSync phase.
+# Argo CD runs this hook in its PreSync phase.
 apiVersion: batch/v1
 kind: Job
 metadata:

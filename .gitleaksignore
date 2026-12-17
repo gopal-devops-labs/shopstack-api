@@ -1,4 +1,4 @@
-# Reviewed gitleaks findings (milestone 3, Dec 15, 2026). Each line is one finding's fingerprint:
+# Reviewed gitleaks findings (Dec 15, 2026). Each line is one finding's fingerprint:
 # commit:file:rule:line. New findings still fail the scan.
 #
 # curl-auth-header in README.md at the 1.0.0 commit: the curl examples used `local-dev-admin-key`,

@@ -87,7 +87,7 @@ NOTHING_TO_UPDATE = "Nothing to update: send at least one of name, description, 
 
 
 def test_list_stops_at_100_products(client, seeded):
-    """PRD-01: at most 100 products, ordered by id; the rest are left out without notice."""
+    """At most 100 products, ordered by id; the rest are left out without notice."""
     from sqlalchemy.orm import Session
 
     from shopstack_api.models import Product
@@ -104,7 +104,7 @@ def test_list_stops_at_100_products(client, seeded):
 
 
 def test_search_text_is_limited_to_100_characters(client):
-    """PRD-03: q may be up to 100 characters."""
+    """The search text `q` may be up to 100 characters."""
     assert client.get("/api/v1/products", params={"q": "k" * 100}).status_code == 200
     response = client.get("/api/v1/products", params={"q": "k" * 101})
     assert response.status_code == 422
@@ -112,7 +112,7 @@ def test_search_text_is_limited_to_100_characters(client):
 
 
 def test_update_rejects_sku(client):
-    """ADM-05: the SKU can't be changed, and nothing else in the request is applied."""
+    """The SKU can't be changed, and nothing else in the request is applied."""
     response = client.patch("/api/v1/products/1", json={"sku": "KB-2002", "stock": 5}, headers=ADMIN)
     assert response.status_code == 422
     assert response.json()["error"] == "validation_failed"
@@ -122,7 +122,7 @@ def test_update_rejects_sku(client):
 
 
 def test_empty_update_is_rejected(client):
-    """ADM-06: a PATCH that would change nothing returns 422 instead of a silent 200."""
+    """A PATCH that would change nothing returns 422 instead of a silent 200."""
     before = client.get("/api/v1/products/1").json()
     for empty in ({}, {"price": None}, {"name": None, "description": None, "price": None, "stock": None}):
         response = client.patch("/api/v1/products/1", json=empty, headers=ADMIN)

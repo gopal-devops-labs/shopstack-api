@@ -1,9 +1,9 @@
 """Check HTTP requests and responses against an OpenAPI 3.1 document.
 
-The same small helper lives in shopstack-api (to prove the API keeps its own
-contract) and in shopstack-web (to prove the web tier's fake API, and the
-requests the web tier sends, match the contract it pins). It is copied, not
-shared as a package, to keep the two repositories independent.
+The same small helper is copied into each repository that uses it: the API
+uses it to prove it keeps its own contract, a client to prove that its requests,
+and its fake of the API, match the contract it pins. It is copied rather than
+shared as a package, so the repositories stay independent.
 
 Two levels of checking:
 - check_response(): full JSON Schema validation of a response body.

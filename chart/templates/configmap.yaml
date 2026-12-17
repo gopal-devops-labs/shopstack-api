@@ -1,4 +1,4 @@
-# Non-secret settings (spec K8S-03). Secrets are files: *_FILE points at the mounted Secret.
+# Non-secret settings. Secrets are files: *_FILE points at the mounted Secret.
 apiVersion: v1
 kind: ConfigMap
 metadata:
