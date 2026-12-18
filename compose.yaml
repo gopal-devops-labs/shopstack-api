@@ -7,7 +7,7 @@
 #   postgres (healthy) -> migrate (exits 0) -> seed (exits 0) -> api (healthy)
 #
 # To run a published image instead of building one:
-#   API_IMAGE=ghcr.io/gopal-devops-labs/shopstack-api:1.1.1 make compose-up
+#   API_IMAGE=ghcr.io/gopal-devops-labs/shopstack-api:1.1.2 make compose-up
 
 name: shopstack-api
 

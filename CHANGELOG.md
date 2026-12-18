@@ -4,6 +4,9 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Changed
+- Chart 0.2.2: deploys API 1.1.2 by default (`appVersion`).
+
 ## [1.1.2] - 2026-12-18
 
 ### Fixed

@@ -27,7 +27,7 @@ make compose-test     # build the image, start PostgreSQL → migrate → seed �
 - API: <http://localhost:8000/api/v1/products>, interactive docs: <http://localhost:8000/docs>
 - Probes and telemetry: `/healthz`, `/readyz`, `/version`, `/metrics`
 - `make compose-logs S=api`, `make compose-down` (keeps data), `make compose-reset` (deletes data and local secrets)
-- Use the published image instead of building: `API_IMAGE=ghcr.io/gopal-devops-labs/shopstack-api:1.1.1 make compose-up`
+- Use the published image instead of building: `API_IMAGE=ghcr.io/gopal-devops-labs/shopstack-api:1.1.2 make compose-up`
 
 Clients in other Compose projects reach the API as `http://shopstack-api:8000` on the shared Docker network `shopstack`, which `make compose-up` creates. The database stays on a network only the API joins.
 
@@ -47,7 +47,7 @@ Built from the shared reusable workflows in `gopal-devops-labs/shopstack-ci`, pi
 
 ```bash
 IMAGE=ghcr.io/gopal-devops-labs/shopstack-api
-DIGEST=$(docker buildx imagetools inspect $IMAGE:1.1.1 --format '{{json .Manifest.Digest}}' | tr -d '"')
+DIGEST=$(docker buildx imagetools inspect $IMAGE:1.1.2 --format '{{json .Manifest.Digest}}' | tr -d '"')
 cosign verify $IMAGE@$DIGEST \
   --certificate-identity-regexp '^https://github.com/gopal-devops-labs/shopstack-ci/\.github/workflows/container-image\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -58,7 +58,7 @@ Releasing: raise the version in `pyproject.toml` and `shopstack_api/__init__.py`
 ## Deploy on Kubernetes
 
 ```bash
-helm upgrade --install shopstack-api oci://ghcr.io/gopal-devops-labs/charts/shopstack-api --version 0.2.1 \
+helm upgrade --install shopstack-api oci://ghcr.io/gopal-devops-labs/charts/shopstack-api --version 0.2.2 \
   --namespace shopstack --values my-environment.yaml --wait --rollback-on-failure
 ```
 
