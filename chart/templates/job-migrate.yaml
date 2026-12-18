@@ -22,7 +22,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "shopstack-api.labels" . | nindent 8 }}
+        {{- include "shopstack-api.podLabels" . | nindent 8 }}
         app.kubernetes.io/component: migrate
     spec:
       {{- /* No statement timeout for migrations; the Job deadline bounds them. */}}

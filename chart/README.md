@@ -27,7 +27,7 @@ The chart contains no secret values and no database.
 ## Install
 
 ```bash
-helm upgrade --install shopstack-api oci://ghcr.io/gopal-devops-labs/charts/shopstack-api --version 0.2.2 \
+helm upgrade --install shopstack-api oci://ghcr.io/gopal-devops-labs/charts/shopstack-api --version 0.2.3 \
   --namespace shopstack --values my-environment.yaml \
   --wait --rollback-on-failure --timeout 5m
 helm test shopstack-api --namespace shopstack
@@ -47,7 +47,7 @@ networkPolicy:
 
 ```bash
 CHART=ghcr.io/gopal-devops-labs/charts/shopstack-api
-DIGEST=$(helm show chart oci://$CHART --version 0.2.2 2>&1 >/dev/null | sed -n 's/^Digest: //p')
+DIGEST=$(helm show chart oci://$CHART --version 0.2.3 2>&1 >/dev/null | sed -n 's/^Digest: //p')
 cosign verify $CHART@$DIGEST \
   --certificate-identity-regexp '^https://github.com/gopal-devops-labs/shopstack-ci/\.github/workflows/helm-chart\.yml@' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -100,6 +100,7 @@ The chart version (`version` in `Chart.yaml`) changes with every change to the c
 
 | Chart | appVersion | Change |
 | --- | --- | --- |
+| 0.2.3 | 1.1.2 | The pod templates no longer carry the chart version label, and the config checksum covers only the ConfigMap's data, so a chart release that doesn't change the pods doesn't restart them. Upgrading to 0.2.3 restarts the pods once |
 | 0.2.2 | 1.1.2 | Deploys API 1.1.2 by default (readiness doesn't wait on a locked schema table) |
 | 0.2.1 | 1.1.1 | Comments only (no change to rendered objects) |
 | 0.2.0 | 1.1.1 | `networkPolicy.database.cidrs` for a managed database; this README |

@@ -17,7 +17,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "shopstack-api.labels" . | nindent 8 }}
+        {{- include "shopstack-api.podLabels" . | nindent 8 }}
         app.kubernetes.io/component: seed
     spec:
       {{- include "shopstack-api.jobPodSpec" (dict "ctx" . "command" "seed" "statementTimeoutMs" .Values.config.dbStatementTimeoutMs) | nindent 6 }}

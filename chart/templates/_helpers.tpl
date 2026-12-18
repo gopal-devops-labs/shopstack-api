@@ -13,12 +13,20 @@ app.kubernetes.io/name: {{ .Chart.Name }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
-{{/* Standard labels on every object. */}}
-{{- define "shopstack-api.labels" -}}
+{{/*
+Labels for pods. No chart version: a pod template that changes with every chart release would
+restart every pod on a chart change that doesn't touch the pods.
+*/}}
+{{- define "shopstack-api.podLabels" -}}
 {{ include "shopstack-api.selectorLabels" . }}
 app.kubernetes.io/version: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
 app.kubernetes.io/part-of: shopstack
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{/* Standard labels on every other object. */}}
+{{- define "shopstack-api.labels" -}}
+{{ include "shopstack-api.podLabels" . }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 

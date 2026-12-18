@@ -23,11 +23,12 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "shopstack-api.labels" . | nindent 8 }}
+        {{- include "shopstack-api.podLabels" . | nindent 8 }}
         app.kubernetes.io/component: api
       annotations:
-        # A config change rolls the pods.
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        # A config change rolls the pods. Only the data is hashed: the ConfigMap's labels change with
+        # every chart version.
+        checksum/config: {{ (include (print $.Template.BasePath "/configmap.yaml") . | fromYaml).data | toJson | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
