@@ -27,7 +27,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import SERVICE_NAME
 from . import services as svc
 from .config import Settings, load_settings
-from .db import backend_name, create_db_engine, describe_database, ping
+from .db import SchemaLockedError, backend_name, create_db_engine, describe_database, ping
 from .observability import Metrics, configure_logging, request_id_var, setup_tracing
 from .schemas import (
     ErrorOut,
@@ -220,10 +220,15 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         return {"status": "ok"}
 
     check_lock = threading.Lock()
+    # The last schema revision this process read, for checks that hit a locked schema table.
+    last_seen = {"revision": None}
 
     def ping_once() -> str | None:
         try:
-            return ping(engine)
+            revision = ping(engine)
+            if revision is not None:
+                last_seen["revision"] = revision
+            return revision
         finally:
             check_lock.release()
 
@@ -237,11 +242,25 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, s
         during a rolling update (migrations must be backward compatible).
 
         The check has its own time limit, and only one runs at a time: if the
-        database hangs, probes get a quick 503 instead of piling up stuck threads."""
+        database hangs, probes get a quick 503 instead of piling up stuck threads.
+
+        If a migration holds a lock on the schema table, the database still
+        answered: a process that has already seen a migrated schema stays ready
+        (`schema_locked: true`) instead of every pod leaving the Service at once."""
         if not check_lock.acquire(blocking=False):
             return not_ready("previous_check_still_running")
         try:
             revision = await asyncio.wait_for(asyncio.to_thread(ping_once), settings.readiness_timeout_seconds)
+        except SchemaLockedError:
+            if last_seen["revision"] is None:
+                return not_ready("schema_locked")
+            log.info("readiness: schema table locked, using the last revision seen")
+            return {
+                "status": "ready",
+                "database": database,
+                "schema_revision": last_seen["revision"],
+                "schema_locked": True,
+            }
         except TimeoutError:
             log.warning(
                 "readiness check timed out", extra={"fields": {"timeout_s": settings.readiness_timeout_seconds}}

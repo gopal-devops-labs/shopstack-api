@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shopstack-api"
 description = "ShopStack API: the middleware tier (products, orders, order events)"
-version = "1.1.1"
+version = "1.1.2"
 authors = [{ name = "Gopal Sudarsanam" }]
 license = "MIT"
 license-files = ["LICENSE"]

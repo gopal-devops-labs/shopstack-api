@@ -383,7 +383,7 @@
   "info": {
     "description": "Products and orders for the ShopStack sample store (the middleware tier).",
     "title": "ShopStack API",
-    "version": "1.1.1"
+    "version": "1.1.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -913,7 +913,7 @@
     },
     "/readyz": {
       "get": {
-        "description": "Readiness: the database answers and the schema has been migrated.\nAny migrated revision counts, so old and new versions both stay ready\nduring a rolling update (migrations must be backward compatible).\n\nThe check has its own time limit, and only one runs at a time: if the\ndatabase hangs, probes get a quick 503 instead of piling up stuck threads.",
+        "description": "Readiness: the database answers and the schema has been migrated.\nAny migrated revision counts, so old and new versions both stay ready\nduring a rolling update (migrations must be backward compatible).\n\nThe check has its own time limit, and only one runs at a time: if the\ndatabase hangs, probes get a quick 503 instead of piling up stuck threads.\n\nIf a migration holds a lock on the schema table, the database still\nanswered: a process that has already seen a migrated schema stays ready\n(`schema_locked: true`) instead of every pod leaving the Service at once.",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {

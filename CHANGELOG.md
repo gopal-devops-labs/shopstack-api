@@ -4,7 +4,10 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
-No change to the API, its contract or its image.
+## [1.1.2] - 2026-12-18
+
+### Fixed
+- `/readyz` no longer takes every pod out of the Service while a migration holds a lock on `alembic_version`. The check waits at most 500 ms for the lock (`lock_timeout`, PostgreSQL); when the lock is the only problem, a process that has already read a migrated schema stays ready and answers `"schema_locked": true` with the last revision it saw. A new process that has never read the schema stays not ready (`reason: schema_locked`). Found in a failing-migration drill: an `ACCESS EXCLUSIVE` lock made every readiness check wait for the 5 s statement timeout, every API pod went unready, and the web tier showed its 503 page. The contract changed only in the endpoint's description and version number.
 
 ### Added
 - `compose.yaml`: this service's own local stack (PostgreSQL → migrate → seed → API) with the container hardening used on Kubernetes and secrets as files. `make compose-up`, `compose-test`, `compose-down`, `compose-reset`. Clients in other Compose projects reach it as `shopstack-api:8000` on the shared `shopstack` network.

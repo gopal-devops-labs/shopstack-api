@@ -54,6 +54,66 @@ def test_readyz_does_not_hang_when_database_hangs(make_client, seeded, monkeypat
     release.set()
 
 
+def test_readyz_stays_ready_when_the_schema_table_is_locked(make_client, seeded, monkeypatch):
+    """A migration holding a lock on alembic_version must not take every pod out of the
+    Service: the database answered, so a process that has seen the schema stays ready."""
+    import shopstack_api.main
+    from shopstack_api.db import SchemaLockedError
+
+    client = make_client()
+    assert client.get("/readyz").status_code == 200  # sees the migrated schema first
+
+    def locked(_engine):
+        raise SchemaLockedError
+
+    monkeypatch.setattr(shopstack_api.main, "ping", locked)
+    body = client.get("/readyz").json()
+    assert body["status"] == "ready"
+    assert body["schema_locked"] is True
+    assert body["schema_revision"] == head_revision()
+
+
+def test_readyz_not_ready_when_schema_table_locked_before_first_check(make_client, seeded, monkeypatch):
+    """A new process that has never read the schema can't vouch for it: not ready."""
+    import shopstack_api.main
+    from shopstack_api.db import SchemaLockedError
+
+    def locked(_engine):
+        raise SchemaLockedError
+
+    monkeypatch.setattr(shopstack_api.main, "ping", locked)
+    response = make_client().get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["reason"] == "schema_locked"
+
+
+def test_readyz_answers_quickly_under_a_real_schema_lock(database_url, make_client, seeded):
+    """PostgreSQL: with an ACCESS EXCLUSIVE lock on alembic_version (as a migration can
+    take), the check gives up on the lock after READINESS_LOCK_TIMEOUT_MS and stays ready."""
+    import pytest
+    from sqlalchemy import text
+
+    from shopstack_api.db import backend_name, create_db_engine
+
+    if backend_name(database_url) != "postgresql":
+        pytest.skip("lock_timeout is a PostgreSQL setting; run `make test-postgres`")
+    client = make_client()
+    assert client.get("/readyz").status_code == 200
+    engine = create_db_engine(database_url)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("LOCK TABLE alembic_version IN ACCESS EXCLUSIVE MODE"))
+            start = time.perf_counter()
+            response = client.get("/readyz")
+            elapsed = time.perf_counter() - start
+            conn.rollback()
+    finally:
+        engine.dispose()
+    assert response.status_code == 200
+    assert response.json()["schema_locked"] is True
+    assert elapsed < 1.5
+
+
 def test_version(make_client, seeded):
     client = make_client(app_version="1.2.3", git_sha="abc1234def", build_time="2026-11-16T10:00:00Z")
     body = client.get("/version").json()

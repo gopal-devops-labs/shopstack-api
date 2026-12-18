@@ -72,13 +72,29 @@ def create_db_engine(url: str, pool_size: int = 5, statement_timeout_ms: int = 5
     )
 
 
+# How long the readiness check waits for a lock on alembic_version before giving up.
+READINESS_LOCK_TIMEOUT_MS = 500
+LOCK_NOT_AVAILABLE = "55P03"  # PostgreSQL SQLSTATE for lock_timeout
+
+
+class SchemaLockedError(Exception):
+    """The schema revision couldn't be read because another session holds a lock on
+    alembic_version (usually a migration in progress). The database itself answered."""
+
+
 def ping(engine: Engine) -> str | None:
     """Readiness check. Returns the schema revision, or None if the schema has not
-    been migrated yet. Raises if the database cannot be reached."""
+    been migrated yet. Raises SchemaLockedError if a lock on alembic_version blocks the read,
+    and any other error if the database cannot be reached."""
     with engine.connect() as conn:
+        if engine.dialect.name == "postgresql":
+            # Don't queue behind a migration's lock until the statement timeout: answer quickly.
+            conn.execute(text(f"SET LOCAL lock_timeout = {READINESS_LOCK_TIMEOUT_MS}"))
         try:
             return conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        except Exception:  # noqa: BLE001 - table missing means "not migrated", checked below
+        except Exception as exc:  # noqa: BLE001 - table missing means "not migrated", checked below
+            if getattr(getattr(exc, "orig", None), "sqlstate", None) == LOCK_NOT_AVAILABLE:
+                raise SchemaLockedError from exc
             conn.rollback()
             conn.execute(text("SELECT 1"))
             return None
