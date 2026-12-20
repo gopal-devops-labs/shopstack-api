@@ -13,6 +13,7 @@ Deploys the ShopStack API tier on Kubernetes, with its database migration as a H
 | Job `shopstack-api-migrate` | Hook `pre-install,pre-upgrade`: `python -m shopstack_api migrate` with the same image, before any pod changes. If it fails, the upgrade stops and the old pods keep serving. The last run is kept for its logs. |
 | Job `shopstack-api-seed` | Hook `post-install,post-upgrade`, off by default (lab only): loads the sample catalog, idempotent. |
 | NetworkPolicy `shopstack-api-jobs` | Hook: lets the Jobs reach the database (a pre-install hook runs before the chart's other objects exist). |
+| ServiceMonitor (optional) | Off by default. For a Prometheus Operator: scrape `/metrics` on port 8000 of every pod, through the Service. |
 | `helm test` pod | Checks `/readyz` through the Service. |
 
 ## What the platform provides
@@ -23,6 +24,7 @@ The chart contains no secret values and no database.
 2. **A Secret** (default name `shopstack-api`, set with `existingSecret`) with the keys `database_url` (`postgresql://user:password@host:5432/db`) and `admin_api_key`. The pods read them as files under `/run/secrets/shopstack-api/`. On kind a script creates it; in the cloud it comes from Sealed Secrets or External Secrets (Key Vault, Secrets Manager).
 3. **PostgreSQL.** In the cluster (the kind lab, found by pod label) or managed (Azure Database for PostgreSQL, Amazon RDS, reached by address with `networkPolicy.database.cidrs`).
 4. **metrics-server** for the HPA.
+5. **Only with `metrics.serviceMonitor.enabled`:** the Prometheus Operator, and a network policy in the namespace that lets Prometheus reach port 8000 (this chart's policy admits only the web tier).
 
 ## Install
 
@@ -91,6 +93,9 @@ cosign verify $CHART@$DIGEST \
 | `migration.backoffLimit` | `1` | Retries (0 to 6) |
 | `migration.activeDeadlineSeconds` | `300` | Time limit, 30 or more |
 | `seed.enabled` | `false` | Sample catalog hook Job (lab only) |
+| `metrics.serviceMonitor.enabled` | `false` | ServiceMonitor for `/metrics` (needs the Prometheus Operator) |
+| `metrics.serviceMonitor.interval` | `""` (the Prometheus default) | Scrape interval, e.g. `30s` |
+| `metrics.serviceMonitor.labels` | `{}` | Extra labels on the ServiceMonitor |
 | `tests.enabled` | `true` | `helm test` pod |
 | `podAnnotations` | `{}` | Extra pod annotations |
 
@@ -100,6 +105,7 @@ The chart version (`version` in `Chart.yaml`) changes with every change to the c
 
 | Chart | appVersion | Change |
 | --- | --- | --- |
+| 0.3.0 | 1.1.2 | Optional ServiceMonitor (`metrics.serviceMonitor`); default output unchanged |
 | 0.2.3 | 1.1.2 | The pod templates no longer carry the chart version label, and the config checksum covers only the ConfigMap's data, so a chart release that doesn't change the pods doesn't restart them. Upgrading to 0.2.3 restarts the pods once |
 | 0.2.2 | 1.1.2 | Deploys API 1.1.2 by default (readiness doesn't wait on a locked schema table) |
 | 0.2.1 | 1.1.1 | Comments only (no change to rendered objects) |

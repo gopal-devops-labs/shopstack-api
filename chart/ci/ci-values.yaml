@@ -2,6 +2,12 @@
 # Turns on every optional object so all templates are checked.
 seed:
   enabled: true
+metrics:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels:
+      team: shopstack
 # The managed-database egress rule (ipBlock); the default (podSelector) is what the kind lab deploys.
 networkPolicy:
   database:

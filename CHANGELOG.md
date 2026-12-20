@@ -4,6 +4,9 @@ All notable changes to shopstack-api. Format: [Keep a Changelog](https://keepach
 
 ## [Unreleased]
 
+### Added
+- Chart 0.3.0: an optional ServiceMonitor (`metrics.serviceMonitor.enabled`, `interval`, `labels`), so a Prometheus Operator scrapes `/metrics` on every API pod. Off by default; the default output is unchanged.
+
 ### Fixed
 - Chart 0.2.3: a chart release that doesn't change the pods no longer restarts them. Two things changed with every chart version and rolled the Deployment: the `helm.sh/chart` label on the pod template, and the `checksum/config` annotation, which hashed the whole ConfigMap including that label. Pods now get the standard labels without it, and the checksum covers only the ConfigMap's data. Upgrading to 0.2.3 restarts the pods once.
 

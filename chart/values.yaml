@@ -86,6 +86,16 @@ migration:
 seed:
   enabled: false
 
+# Prometheus scraping of /metrics (request rate, errors, latency, orders), through a ServiceMonitor.
+# Needs the Prometheus Operator in the cluster; off by default.
+metrics:
+  serviceMonitor:
+    enabled: false
+    # Empty = the Prometheus default (e.g. "30s").
+    interval: ""
+    # Extra labels, for a Prometheus that selects ServiceMonitors by label.
+    labels: {}
+
 # `helm test` pod that checks /readyz through the Service.
 tests:
   enabled: true
