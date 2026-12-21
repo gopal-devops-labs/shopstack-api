@@ -29,6 +29,7 @@ jobs:
       contents: read
       packages: write
       id-token: write
+      security-events: write # upload the vulnerability scan to code scanning
     uses: gopal-devops-labs/shopstack-ci/.github/workflows/container-image.yml@v1
     with:
       image-name: shopstack-api
